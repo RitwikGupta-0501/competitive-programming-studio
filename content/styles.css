@@ -147,6 +147,18 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   white-space: nowrap;
 }
 
+.cfs-rating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.cfs-gold-star {
+  flex-shrink: 0;
+  display: block;
+}
+
 .cf-rate-newbie { color: #9ca3af; }
 .cf-rate-pupil { color: #22c55e; }
 .cf-rate-specialist { color: #06b6d4; }
@@ -161,21 +173,99 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   gap: 8px;
 }
 
-.cfs-timer-box {
-  display: flex;
+/* Expandable LeetCode-style clock timer */
+.cfs-timer-widget {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 8px;
+  height: 28px;
+  border-radius: 7px;
   background: var(--surface-elev);
   border: 1px solid var(--border);
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.cfs-timer-widget:hover {
+  border-color: var(--accent-border);
+}
+
+.cfs-timer-widget.is-running {
+  border-color: rgba(229, 192, 123, 0.55);
+}
+
+.cfs-timer-clock-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+
+.cfs-timer-clock-btn:hover {
+  background: var(--surface-hover);
+}
+
+.cfs-timer-dot {
+  display: none;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.cfs-timer-widget.is-running:not(.is-expanded) .cfs-timer-dot {
+  display: block;
+}
+
+.cfs-timer-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 4px;
+  border-left: 1px solid var(--border);
+}
+
+.cfs-timer-controls[hidden] {
+  display: none;
+}
+
+.cfs-timer-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+
+.cfs-timer-icon-btn:hover {
+  background: var(--surface-hover);
+}
+
+.cfs-timer-icon-btn.is-running {
+  color: var(--amber);
 }
 
 .cfs-timer-display {
   font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  min-width: 48px;
+  color: var(--text-strong);
+  min-width: 42px;
   text-align: center;
 }
 
@@ -455,37 +545,39 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   max-width: 260px;
 }
 
+/* LeetCode-style segmented Run / Submit control */
 .cfs-btn-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .cfs-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border-radius: 7px;
-  padding: 6px 13px;
+  border: none;
+  border-radius: 0;
+  padding: 6px 14px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.01em;
+  background: transparent;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
-}
-
-.cfs-btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .cfs-btn:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .cfs-btn:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
@@ -494,24 +586,33 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
 }
 
 .cfs-btn-run {
-  background: var(--accent-bg);
-  color: var(--accent);
-  border: 1px solid var(--accent-border);
+  color: var(--text-strong);
+  border-right: 1px solid var(--border);
+}
+
+.cfs-btn-run .cfs-btn-icon {
+  color: var(--text-muted);
 }
 
 .cfs-btn-run:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.cfs-btn-run:hover:not(:disabled) .cfs-btn-icon {
+  color: var(--text-strong);
 }
 
 .cfs-btn-submit {
-  background: var(--green-solid);
-  color: #f8fff8;
-  border: 1px solid rgba(152, 195, 121, 0.35);
+  color: #2cbb5d;
+  font-weight: 600;
+}
+
+#cf-studio-root[data-theme="light"] .cfs-btn-submit {
+  color: #16a34a;
 }
 
 .cfs-btn-submit:hover:not(:disabled) {
-  background: var(--green-hover);
+  background: rgba(44, 187, 93, 0.12);
 }
 
 /* Code editor with syntax-highlighted overlay */

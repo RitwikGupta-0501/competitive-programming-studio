@@ -39,9 +39,11 @@
   let pollTimeoutId = null;
 
   // DOM references
-  let root, topbar, timerDisplay, timerToggleBtn, tagsContainer, tagsToggleBtn;
+  let root, topbar, timerWidget, timerClockBtn, timerControls, timerDisplay, timerToggleBtn;
+  let tagsContainer, tagsToggleBtn;
   let ratingBadge, solvedBadge, editorTextarea, highlightCodeEl, highlightPreEl, gutterEl, langSelect;
   let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
+  let timerExpanded = false;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -111,6 +113,84 @@
       createSvgEl('path', { d: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z' })
     );
     return svg;
+  }
+
+  function createStarIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '12',
+      height: '12',
+      fill: '#f5c542',
+      stroke: '#d4a017',
+      'stroke-width': '1',
+      'aria-hidden': 'true',
+      class: 'cfs-gold-star'
+    });
+    svg.appendChild(
+      createSvgEl('polygon', {
+        points: '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'
+      })
+    );
+    return svg;
+  }
+
+  function createClockIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '14',
+      height: '14',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('circle', { cx: '12', cy: '12', r: '9' }));
+    svg.appendChild(createSvgEl('polyline', { points: '12 7 12 12 15 14' }));
+    return svg;
+  }
+
+  function createPauseIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '12',
+      height: '12',
+      fill: 'currentColor',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('rect', { x: '6', y: '4', width: '4', height: '16', rx: '1' }));
+    svg.appendChild(createSvgEl('rect', { x: '14', y: '4', width: '4', height: '16', rx: '1' }));
+    return svg;
+  }
+
+  function createResetIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '12',
+      height: '12',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2.2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8' }));
+    svg.appendChild(createSvgEl('polyline', { points: '3 3 3 8 8 8' }));
+    return svg;
+  }
+
+  function setRatingBadge(rating) {
+    if (!ratingBadge) return;
+    ratingBadge.replaceChildren(
+      createStarIcon(),
+      createEl('span', '', rating ? String(rating) : '—')
+    );
+    ratingBadge.className = `cfs-meta-pill cfs-rating-pill ${ratingClass(rating)}`;
   }
 
   function createPlayIcon() {
@@ -256,14 +336,22 @@
   }
 
   function renderTimer() {
-    if (!timerDisplay || !timerToggleBtn) return;
+    if (!timerDisplay || !timerToggleBtn || !timerWidget) return;
     let total = timerState.elapsedSec;
     if (timerState.running && timerState.lastStartedAt) {
       total += Math.floor((Date.now() - timerState.lastStartedAt) / 1000);
     }
     timerDisplay.textContent = formatDuration(total);
-    timerToggleBtn.textContent = timerState.running ? 'Pause' : 'Start';
+    timerToggleBtn.replaceChildren(timerState.running ? createPauseIcon() : createPlayIcon());
+    timerToggleBtn.title = timerState.running ? 'Pause timer' : 'Start timer';
+    timerToggleBtn.setAttribute('aria-label', timerState.running ? 'Pause timer' : 'Start timer');
     timerToggleBtn.classList.toggle('is-running', timerState.running);
+    timerWidget.classList.toggle('is-running', timerState.running);
+    timerWidget.classList.toggle('is-expanded', timerExpanded);
+    if (timerControls) timerControls.hidden = !timerExpanded;
+    if (timerClockBtn) {
+      timerClockBtn.setAttribute('aria-expanded', String(timerExpanded));
+    }
   }
 
   function startTimerTicker() {
@@ -336,11 +424,11 @@
     titleGroup.appendChild(createEl('span', 'cfs-problem-title', fullProblemTitle));
     root.dataset.fullTitle = fullProblemTitle;
 
-    ratingBadge = createEl('span', `cfs-meta-pill ${ratingClass(domDetails.domRating)}`);
-    ratingBadge.textContent = domDetails.domRating ? `★ ${domDetails.domRating}` : '★ —';
+    ratingBadge = createEl('span', `cfs-meta-pill cfs-rating-pill ${ratingClass(domDetails.domRating)}`);
+    setRatingBadge(domDetails.domRating);
     titleGroup.appendChild(ratingBadge);
 
-    solvedBadge = createEl('span', 'cfs-meta-pill cfs-solved-pill', 'Solved: —');
+    solvedBadge = createEl('span', 'cfs-meta-pill cfs-solved-pill', 'Solved By: —');
     titleGroup.appendChild(solvedBadge);
 
     if (domDetails.timeLimit) {
@@ -366,10 +454,24 @@
 
     const actionsGroup = createEl('div', 'cfs-topbar-actions');
 
-    // Timer widget
-    const timerBox = createEl('div', 'cfs-timer-box');
-    timerDisplay = createEl('span', 'cfs-timer-display', '00:00');
-    timerToggleBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn', 'Start');
+    // Expandable LeetCode-style clock timer widget
+    timerWidget = createEl('div', 'cfs-timer-widget');
+    timerClockBtn = createEl('button', 'cfs-timer-clock-btn');
+    timerClockBtn.type = 'button';
+    timerClockBtn.title = 'Timer';
+    timerClockBtn.setAttribute('aria-label', 'Toggle timer controls');
+    timerClockBtn.setAttribute('aria-expanded', 'false');
+    timerClockBtn.appendChild(createClockIcon());
+    timerClockBtn.appendChild(createEl('span', 'cfs-timer-dot'));
+    timerClockBtn.addEventListener('click', () => {
+      timerExpanded = !timerExpanded;
+      renderTimer();
+    });
+
+    timerControls = createEl('div', 'cfs-timer-controls');
+    timerControls.hidden = true;
+
+    timerToggleBtn = createEl('button', 'cfs-timer-icon-btn');
     timerToggleBtn.type = 'button';
     timerToggleBtn.addEventListener('click', async () => {
       if (timerState.running) {
@@ -386,9 +488,13 @@
       await saveTimer();
     });
 
-    const timerResetBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn', '↺');
+    timerDisplay = createEl('span', 'cfs-timer-display', '00:00');
+
+    const timerResetBtn = createEl('button', 'cfs-timer-icon-btn');
     timerResetBtn.type = 'button';
     timerResetBtn.title = 'Reset timer';
+    timerResetBtn.setAttribute('aria-label', 'Reset timer');
+    timerResetBtn.appendChild(createResetIcon());
     timerResetBtn.addEventListener('click', async () => {
       timerState = { elapsedSec: 0, running: false, lastStartedAt: null };
       stopTimerTicker();
@@ -396,8 +502,9 @@
       await saveTimer();
     });
 
-    timerBox.append(timerDisplay, timerToggleBtn, timerResetBtn);
-    actionsGroup.appendChild(timerBox);
+    timerControls.append(timerToggleBtn, timerDisplay, timerResetBtn);
+    timerWidget.append(timerClockBtn, timerControls);
+    actionsGroup.appendChild(timerWidget);
 
     themeToggleBtn = createEl('button', 'cfs-theme-toggle');
     themeToggleBtn.type = 'button';
@@ -943,11 +1050,10 @@
       if (!stats) return;
 
       if (stats.rating && ratingBadge) {
-        ratingBadge.textContent = `★ ${stats.rating}`;
-        ratingBadge.className = `cfs-meta-pill ${ratingClass(stats.rating)}`;
+        setRatingBadge(stats.rating);
       }
       if (typeof stats.solvedCount === 'number' && solvedBadge) {
-        solvedBadge.textContent = `Solved: ${stats.solvedCount.toLocaleString()}`;
+        solvedBadge.textContent = `Solved By: ${stats.solvedCount.toLocaleString()}`;
       }
       if (Array.isArray(stats.tags) && stats.tags.length > 0) {
         renderTags(stats.tags);
