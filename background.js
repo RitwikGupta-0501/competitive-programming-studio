@@ -82,6 +82,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (type === 'OPEN_DASHBOARD') {
+        const url = chrome.runtime.getURL('dashboard/dashboard.html');
+        await chrome.tabs.create({ url });
+        sendResponse({ ok: true });
+        return;
+      }
+
       if (type === 'GET_PROBLEM_STATS') {
         const problemId = `${message.contestId}${message.index}`;
         const stats = await getProblemStats(problemId, Boolean(message.forceRefresh));

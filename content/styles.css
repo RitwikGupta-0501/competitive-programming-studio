@@ -156,6 +156,63 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   font-weight: 600;
 }
 
+.cfs-user-status-pill {
+  font-weight: 600;
+}
+
+.cfs-user-status-pill.is-solved {
+  background: rgba(44, 187, 93, 0.16);
+  color: #2cbb5d;
+  border-color: rgba(44, 187, 93, 0.4);
+}
+
+#cf-studio-root[data-theme="light"] .cfs-user-status-pill.is-solved {
+  color: #16a34a;
+}
+
+.cfs-user-status-pill.is-attempted {
+  background: rgba(229, 192, 123, 0.16);
+  color: var(--amber);
+  border-color: rgba(229, 192, 123, 0.45);
+}
+
+.cfs-icon-btn.is-bookmarked {
+  color: #f5c542;
+  border-color: rgba(245, 197, 66, 0.5);
+  background: rgba(245, 197, 66, 0.12);
+}
+
+.cfs-notes-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+}
+
+.cfs-notes-textarea {
+  flex: 1;
+  min-height: 110px;
+  resize: none;
+  background: var(--bg);
+  color: var(--text-strong);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.cfs-notes-textarea:focus {
+  border-color: var(--accent-border);
+}
+
+.cfs-notes-status {
+  font-size: 11px;
+  text-align: right;
+}
+
 .cfs-gold-star {
   flex-shrink: 0;
   display: block;

@@ -13,9 +13,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const toggleTags = document.getElementById('toggle-tags');
   const selectTheme = document.getElementById('select-theme');
   const selectLang = document.getElementById('select-lang');
+  const btnOpenDashboard = document.getElementById('btn-open-dashboard');
   const btnOpenSettings = document.getElementById('btn-open-settings');
   const btnRefreshCache = document.getElementById('btn-refresh-cache');
   const statusMsg = document.getElementById('status-msg');
+
+  btnOpenDashboard.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'OPEN_DASHBOARD' });
+  });
 
   btnOpenSettings.addEventListener('click', () => {
     chrome.runtime.openOptionsPage();

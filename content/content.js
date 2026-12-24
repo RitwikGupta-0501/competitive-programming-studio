@@ -68,6 +68,9 @@
   let dirtyByLang = {};
   let currentLangKey = null;
   let codeEditor = null;
+  let problemNoteText = '';
+  let isBookmarked = false;
+  let userProblemStatus = 'unknown';
   let originalParent = statementEl.parentElement;
   let originalNextSibling = statementEl.nextSibling;
   const statementTitleEl = statementEl.querySelector('.header .title');
@@ -82,7 +85,7 @@
   // DOM references
   let root, topbar, timerWidget, timerClockBtn, timerControls, timerDisplay, timerToggleBtn;
   let tagsContainer, tagsToggleBtn;
-  let ratingBadge, solvedBadge, langSelect;
+  let ratingBadge, solvedBadge, userStatusBadge, bookmarkBtn, langSelect;
   let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
   let timerExpanded = false;
 
@@ -232,6 +235,65 @@
       createEl('span', '', rating ? String(rating) : '—')
     );
     ratingBadge.className = `cfs-meta-pill cfs-rating-pill ${ratingClass(rating)}`;
+  }
+
+  function createBookmarkIcon(filled = false) {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '14',
+      height: '14',
+      fill: filled ? 'currentColor' : 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('path', { d: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' }));
+    return svg;
+  }
+
+  function createChartIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '14',
+      height: '14',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('line', { x1: '18', y1: '20', x2: '18', y2: '10' }));
+    svg.appendChild(createSvgEl('line', { x1: '12', y1: '20', x2: '12', y2: '4' }));
+    svg.appendChild(createSvgEl('line', { x1: '6', y1: '20', x2: '6', y2: '14' }));
+    return svg;
+  }
+
+  function renderUserStatusBadge() {
+    if (!userStatusBadge) return;
+    if (userProblemStatus === 'solved') {
+      userStatusBadge.textContent = 'Solved ✓';
+      userStatusBadge.className = 'cfs-meta-pill cfs-user-status-pill is-solved';
+      userStatusBadge.hidden = false;
+    } else if (userProblemStatus === 'attempted') {
+      userStatusBadge.textContent = 'Attempted';
+      userStatusBadge.className = 'cfs-meta-pill cfs-user-status-pill is-attempted';
+      userStatusBadge.hidden = false;
+    } else {
+      userStatusBadge.hidden = true;
+    }
+  }
+
+  function renderBookmarkButton() {
+    if (!bookmarkBtn) return;
+    bookmarkBtn.replaceChildren(createBookmarkIcon(isBookmarked));
+    bookmarkBtn.classList.toggle('is-bookmarked', isBookmarked);
+    bookmarkBtn.title = isBookmarked ? 'Remove bookmark' : 'Bookmark problem';
+    bookmarkBtn.setAttribute('aria-pressed', String(isBookmarked));
   }
 
   function createGearIcon() {
@@ -594,6 +656,10 @@
     solvedBadge = createEl('span', 'cfs-meta-pill cfs-solved-pill', 'Solved By: —');
     titleGroup.appendChild(solvedBadge);
 
+    userStatusBadge = createEl('span', 'cfs-meta-pill cfs-user-status-pill');
+    userStatusBadge.hidden = true;
+    titleGroup.appendChild(userStatusBadge);
+
     if (domDetails.timeLimit) {
       titleGroup.appendChild(createEl('span', 'cfs-meta-pill', domDetails.timeLimit));
     }
@@ -681,6 +747,36 @@
     });
     actionsGroup.appendChild(themeToggleBtn);
     applyTheme();
+
+    bookmarkBtn = createEl('button', 'cfs-icon-btn');
+    bookmarkBtn.type = 'button';
+    renderBookmarkButton();
+    bookmarkBtn.addEventListener('click', async () => {
+      isBookmarked = !isBookmarked;
+      renderBookmarkButton();
+      try {
+        await chrome.runtime.sendMessage({
+          type: 'DB_SET_BOOKMARK',
+          platform: PLATFORM,
+          problemId: problemInfo.problemKey,
+          bookmarked: isBookmarked,
+          status: userProblemStatus === 'unknown' ? 'unsolved' : userProblemStatus
+        });
+      } catch {
+        // ignore
+      }
+    });
+    actionsGroup.appendChild(bookmarkBtn);
+
+    const dashboardBtn = createEl('button', 'cfs-icon-btn');
+    dashboardBtn.type = 'button';
+    dashboardBtn.title = 'Open Analytics Dashboard';
+    dashboardBtn.setAttribute('aria-label', 'Open Analytics Dashboard');
+    dashboardBtn.appendChild(createChartIcon());
+    dashboardBtn.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ type: 'OPEN_DASHBOARD' });
+    });
+    actionsGroup.appendChild(dashboardBtn);
 
     const settingsBtn = createEl('button', 'cfs-icon-btn');
     settingsBtn.type = 'button';
@@ -823,6 +919,16 @@
     testsTabBtn.type = 'button';
     const subTabBtn = createEl('button', 'cfs-tab-btn', 'Submission');
     subTabBtn.type = 'button';
+    const notesTabBtn = createEl('button', 'cfs-tab-btn', 'Notes');
+    notesTabBtn.type = 'button';
+
+    function setBottomTab(tab) {
+      activeBottomTab = tab;
+      testsTabBtn.classList.toggle('is-active', tab === 'tests');
+      subTabBtn.classList.toggle('is-active', tab === 'submission');
+      notesTabBtn.classList.toggle('is-active', tab === 'notes');
+      renderBottomPanel();
+    }
 
     const addCaseBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn cfs-add-case-btn', '+ Custom Test');
     addCaseBtn.type = 'button';
@@ -838,27 +944,14 @@
       samples.push(newCase);
       selectedTestId = newCase.id;
       testsTabBtn.textContent = `Test Cases (${samples.length})`;
-      activeBottomTab = 'tests';
-      testsTabBtn.classList.add('is-active');
-      subTabBtn.classList.remove('is-active');
-      renderBottomPanel();
+      setBottomTab('tests');
     });
 
-    testsTabBtn.addEventListener('click', () => {
-      activeBottomTab = 'tests';
-      testsTabBtn.classList.add('is-active');
-      subTabBtn.classList.remove('is-active');
-      renderBottomPanel();
-    });
+    testsTabBtn.addEventListener('click', () => setBottomTab('tests'));
+    subTabBtn.addEventListener('click', () => setBottomTab('submission'));
+    notesTabBtn.addEventListener('click', () => setBottomTab('notes'));
 
-    subTabBtn.addEventListener('click', () => {
-      activeBottomTab = 'submission';
-      subTabBtn.classList.add('is-active');
-      testsTabBtn.classList.remove('is-active');
-      renderBottomPanel();
-    });
-
-    tabBar.append(testsTabBtn, subTabBtn, addCaseBtn);
+    tabBar.append(testsTabBtn, subTabBtn, notesTabBtn, addCaseBtn);
     bottomBody = createEl('div', 'cfs-bottom-body');
     bottomPanel.append(tabBar, bottomBody);
 
@@ -919,6 +1012,11 @@
 
     if (activeBottomTab === 'submission') {
       renderSubmissionTab();
+      return;
+    }
+
+    if (activeBottomTab === 'notes') {
+      renderNotesTab();
       return;
     }
 
@@ -1006,6 +1104,39 @@
 
       bottomBody.appendChild(outWrap);
     }
+  }
+
+  let noteSaveTimeout = null;
+
+  function renderNotesTab() {
+    const wrap = createEl('div', 'cfs-notes-wrap');
+    const area = createEl('textarea', 'cfs-notes-textarea');
+    area.placeholder = 'Write approach ideas, edge cases, complexity notes, or mistakes to remember...';
+    area.value = problemNoteText;
+
+    const hint = createEl('span', 'cfs-muted cfs-notes-status', 'Saved locally in CF Studio');
+
+    area.addEventListener('input', () => {
+      problemNoteText = area.value;
+      hint.textContent = 'Saving...';
+      clearTimeout(noteSaveTimeout);
+      noteSaveTimeout = setTimeout(async () => {
+        try {
+          await chrome.runtime.sendMessage({
+            type: 'DB_SAVE_NOTE',
+            platform: PLATFORM,
+            problemId: problemInfo.problemKey,
+            text: problemNoteText
+          });
+          hint.textContent = 'Saved';
+        } catch {
+          hint.textContent = 'Failed to save note';
+        }
+      }, 300);
+    });
+
+    wrap.append(area, hint);
+    bottomBody.appendChild(wrap);
   }
 
   function renderSubmissionTab() {
@@ -1206,7 +1337,23 @@
         if (activeBottomTab === 'submission') {
           renderBottomPanel();
         }
-        if (isDone) return;
+        if (isDone) {
+          if (verdict === 'OK') {
+            userProblemStatus = 'solved';
+            renderUserStatusBadge();
+            chrome.runtime.sendMessage({
+              type: 'DB_SET_BOOKMARK',
+              platform: PLATFORM,
+              problemId: problemInfo.problemKey,
+              status: 'solved',
+              bookmarked: isBookmarked
+            }).catch(() => {});
+          } else if (userProblemStatus !== 'solved') {
+            userProblemStatus = 'attempted';
+            renderUserStatusBadge();
+          }
+          return;
+        }
       }
     } catch {
       // Keep polling briefly on transient network errors
@@ -1320,5 +1467,48 @@
     }
 
     fetchAndRenderProblemStats();
+    fetchUserProblemTracking();
   })();
+
+  async function fetchUserProblemTracking() {
+    try {
+      const [statusRes, noteRes, bmRes] = await Promise.all([
+        chrome.runtime.sendMessage({
+          type: 'GET_PROBLEM_USER_STATUS',
+          problemId: problemInfo.problemKey
+        }),
+        chrome.runtime.sendMessage({
+          type: 'DB_GET_NOTE',
+          platform: PLATFORM,
+          problemId: problemInfo.problemKey
+        }),
+        chrome.runtime.sendMessage({
+          type: 'DB_GET_BOOKMARK',
+          platform: PLATFORM,
+          problemId: problemInfo.problemKey
+        })
+      ]);
+
+      if (bmRes?.ok && bmRes.bookmark) {
+        isBookmarked = Boolean(bmRes.bookmark.bookmarked);
+        if (bmRes.bookmark.status === 'solved' || bmRes.bookmark.status === 'attempted') {
+          userProblemStatus = bmRes.bookmark.status;
+        }
+        renderBookmarkButton();
+      }
+      if (statusRes?.ok && statusRes.status && statusRes.status !== 'unknown') {
+        if (statusRes.status === 'solved' || userProblemStatus !== 'solved') {
+          userProblemStatus = statusRes.status;
+        }
+      }
+      renderUserStatusBadge();
+
+      if (noteRes?.ok && noteRes.note) {
+        problemNoteText = noteRes.note.text || '';
+        if (activeBottomTab === 'notes') renderBottomPanel();
+      }
+    } catch {
+      // ignore tracking errors silently
+    }
+  }
 })();
