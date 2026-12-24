@@ -300,8 +300,8 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  width: 50px;
-  height: 26px;
+  width: 52px;
+  height: 28px;
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -339,10 +339,10 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
 
 .cfs-toggle-thumb {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 20px;
-  height: 20px;
+  top: 1px;
+  left: 1px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--surface);
   border: 1px solid var(--border);
