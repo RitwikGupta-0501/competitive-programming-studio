@@ -262,6 +262,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (type === 'DB_GET_DASHBOARD_USER_DATA') {
+        const [notes, bookmarks, timeSpent, problems] = await Promise.all([
+          DB.getAll('notes'),
+          DB.getAll('bookmarks'),
+          DB.getAll('timeSpent'),
+          DB.getAll('problems')
+        ]);
+        sendResponse({ ok: true, notes, bookmarks, timeSpent, problems });
+        return;
+      }
+
       if (type === 'SET_DETECTED_HANDLE') {
         const handle = String(message.handle || '').trim();
         if (handle) {

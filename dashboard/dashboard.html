@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CF Studio — Analytics Dashboard</title>
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <rect x="2" y="8" width="5" height="14" rx="1.4" fill="#F4C10F"></rect>
+          <rect x="9.5" y="2" width="5" height="20" rx="1.4" fill="#1F8ACB"></rect>
+          <rect x="17" y="11" width="5" height="11" rx="1.4" fill="#D92B2B"></rect>
+        </svg>
+        <div>
+          <h1>CF Studio Analytics</h1>
+          <p class="subtitle">Codeforces profile, topic mastery, solve times, and local notes.</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <form id="handle-form" class="handle-form">
+          <input type="text" id="handle-input" placeholder="Codeforces handle" autocomplete="off" spellcheck="false" />
+          <button type="submit" id="btn-sync" class="btn btn-primary">Sync</button>
+        </form>
+        <button type="button" id="btn-open-settings" class="btn btn-secondary">Settings</button>
+      </div>
+    </header>
+
+    <div id="status-banner" class="banner" hidden></div>
+
+    <!-- Profile Card + KPIs -->
+    <section class="top-grid">
+      <div class="card profile-card" id="profile-card">
+        <div class="profile-row">
+          <img id="profile-avatar" class="avatar" alt="Codeforces avatar" hidden />
+          <div>
+            <div class="profile-handle-row">
+              <span id="profile-handle" class="profile-handle">—</span>
+              <span id="profile-rank" class="rank-pill">Unrated</span>
+            </div>
+            <p id="profile-meta" class="subtitle">Enter a Codeforces handle or sign in on codeforces.com.</p>
+          </div>
+        </div>
+        <div class="profile-stats">
+          <div><span class="mini-label">Rating</span><strong id="stat-rating">—</strong></div>
+          <div><span class="mini-label">Max Rating</span><strong id="stat-max-rating">—</strong></div>
+          <div><span class="mini-label">Contribution</span><strong id="stat-contrib">—</strong></div>
+          <div><span class="mini-label">Synced</span><strong id="stat-updated">—</strong></div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card kpi">
+          <span class="mini-label">Solved</span>
+          <strong id="kpi-solved" class="kpi-val kpi-green">—</strong>
+        </div>
+        <div class="card kpi">
+          <span class="mini-label">Attempted</span>
+          <strong id="kpi-attempted" class="kpi-val kpi-amber">—</strong>
+        </div>
+        <div class="card kpi">
+          <span class="mini-label">Current Streak</span>
+          <strong id="kpi-streak" class="kpi-val kpi-blue">—</strong>
+        </div>
+        <div class="card kpi">
+          <span class="mini-label">Longest Streak</span>
+          <strong id="kpi-longest" class="kpi-val kpi-purple">—</strong>
+        </div>
+        <div class="card kpi">
+          <span class="mini-label">Time Tracked</span>
+          <strong id="kpi-time" class="kpi-val">—</strong>
+        </div>
+        <div class="card kpi">
+          <span class="mini-label">Submissions</span>
+          <strong id="kpi-subs" class="kpi-val">—</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Heatmap -->
+    <section class="card section-card">
+      <div class="card-head">
+        <h2>Activity Heatmap (Last 365 Days)</h2>
+        <span id="heatmap-summary" class="subtitle"></span>
+      </div>
+      <div id="heatmap-container" class="heatmap-scroll"></div>
+    </section>
+
+    <!-- Charts row -->
+    <section class="charts-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2>Rating History</h2>
+          <span id="rating-summary" class="subtitle"></span>
+        </div>
+        <div id="rating-chart" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Solved by Rating</h2>
+          <span class="subtitle">Unique accepted problems</span>
+        </div>
+        <div id="rating-bars" class="chart-box"></div>
+      </div>
+    </section>
+
+    <!-- Topics + Solve Time row -->
+    <section class="charts-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2>Topics / Tags</h2>
+          <span class="subtitle">Solved count &amp; AC%</span>
+        </div>
+        <div id="tags-list" class="bars-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Average Solve Time by Rating</h2>
+          <span class="subtitle">Contest API + local practice timer</span>
+        </div>
+        <div id="time-bars" class="bars-list"></div>
+      </div>
+    </section>
+
+    <!-- Tracked Problems Table -->
+    <section class="card section-card">
+      <div class="card-head">
+        <h2>Tracked Problems</h2>
+        <div id="table-filters" class="tabs" role="tablist">
+          <button type="button" class="tab-btn is-active" data-filter="all">All</button>
+          <button type="button" class="tab-btn" data-filter="bookmarked">Bookmarked</button>
+          <button type="button" class="tab-btn" data-filter="notes">With Notes</button>
+          <button type="button" class="tab-btn" data-filter="solved">Solved</button>
+          <button type="button" class="tab-btn" data-filter="attempted">Attempted</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="problems-table">
+          <thead>
+            <tr>
+              <th>Problem</th>
+              <th>Rating</th>
+              <th>Status</th>
+              <th>Time</th>
+              <th>Note Preview</th>
+            </tr>
+          </thead>
+          <tbody id="problems-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>
