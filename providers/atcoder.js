@@ -71,11 +71,24 @@
     return { currentStreak: current, longestStreak: longest };
   }
 
+  function getAtCoderRank(rating) {
+    if (rating === null || rating === undefined) return 'Unrated';
+    if (rating < 400) return 'Gray';
+    if (rating < 800) return 'Brown';
+    if (rating < 1200) return 'Green';
+    if (rating < 1600) return 'Cyan';
+    if (rating < 2000) return 'Blue';
+    if (rating < 2400) return 'Yellow';
+    if (rating < 2800) return 'Orange';
+    return 'Red';
+  }
+
   async function fetchAtCoderAnalytics(handle) {
     const encoded = encodeURIComponent(handle);
-    const [subsRes, modelsRes] = await Promise.all([
+    const [subsRes, modelsRes, historyRes] = await Promise.all([
       fetch(`${API_BASE}/atcoder-api/v3/user/submissions?user=${encoded}&from_second=0`),
-      fetch(`${API_BASE}/resources/problem-models.json`).catch(() => null)
+      fetch(`${API_BASE}/resources/problem-models.json`).catch(() => null),
+      fetch(`https://atcoder.jp/users/${encoded}/history/json`).catch(() => null)
     ]);
 
     if (!subsRes.ok) {
@@ -88,6 +101,20 @@
     }
 
     const models = modelsRes && modelsRes.ok ? await modelsRes.json().catch(() => ({})) : {};
+    const rawHistory = historyRes && historyRes.ok ? await historyRes.json().catch(() => []) : [];
+    const ratingHistory = Array.isArray(rawHistory)
+      ? rawHistory
+          .filter((h) => h.IsRated)
+          .map((h) => ({
+            contestName: h.ContestName || 'AtCoder Contest',
+            rank: h.Place ?? null,
+            newRating: h.NewRating ?? null,
+            oldRating: h.OldRating ?? null
+          }))
+          .filter((h) => typeof h.newRating === 'number')
+      : [];
+    const latestRating = ratingHistory.length > 0 ? ratingHistory[ratingHistory.length - 1].newRating : null;
+    const maxRating = ratingHistory.length > 0 ? Math.max(...ratingHistory.map((h) => h.newRating)) : null;
 
     const solvedSet = new Set();
     const seenSet = new Set();
@@ -157,11 +184,11 @@
         handle,
         userInfo: {
           handle,
-          rank: 'AtCoder',
-          rating: null,
-          maxRating: null
+          rank: getAtCoderRank(latestRating),
+          rating: latestRating,
+          maxRating
         },
-        ratingHistory: [],
+        ratingHistory,
         totalSubmissions: rawSubs.length,
         solvedCount: solvedSet.size,
         attemptedCount: attemptedProblemIds.length,

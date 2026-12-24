@@ -228,9 +228,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     rankEl.textContent = u.rank || 'Unrated';
     rankEl.style.color = ratingColor(u.rating);
 
+    const defaultProfileLabel =
+      a.platform === 'atcoder'
+        ? 'AtCoder Profile'
+        : a.platform === 'all'
+          ? 'Combined Profile'
+          : 'Codeforces Profile';
     document.getElementById('profile-meta').textContent = u.organization
       ? `${u.organization}${u.country ? ` · ${u.country}` : ''}`
-      : u.country || 'Codeforces Profile';
+      : u.country || defaultProfileLabel;
 
     const ratingEl = document.getElementById('stat-rating');
     ratingEl.textContent = u.rating ?? '—';
