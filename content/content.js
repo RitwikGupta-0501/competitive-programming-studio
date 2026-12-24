@@ -2,6 +2,7 @@
   if (document.getElementById('cf-studio-root')) return;
 
   const runner = window.CFStudioRunner;
+  const highlighter = window.CFStudioHighlighter;
   if (!runner) return;
 
   const problemInfo = runner.parseProblemInfoFromUrl();
@@ -28,6 +29,8 @@
   let timerIntervalId = null;
   let originalParent = statementEl.parentElement;
   let originalNextSibling = statementEl.nextSibling;
+  const statementTitleEl = statementEl.querySelector('.header .title');
+  const originalStatementTitle = statementTitleEl ? statementTitleEl.textContent : '';
   let isStudioActive = false;
   let activeBottomTab = 'tests';
   let selectedTestId = samples[0]?.id || null;
@@ -37,8 +40,116 @@
 
   // DOM references
   let root, topbar, timerDisplay, timerToggleBtn, tagsContainer, tagsToggleBtn;
-  let ratingBadge, solvedBadge, editorTextarea, gutterEl, langSelect;
-  let runBtn, submitBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
+  let ratingBadge, solvedBadge, editorTextarea, highlightCodeEl, highlightPreEl, gutterEl, langSelect;
+  let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function createSvgEl(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, String(v));
+    }
+    return el;
+  }
+
+  function createCodeforcesLogo() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '22',
+      height: '22',
+      'aria-hidden': 'true',
+      class: 'cfs-cf-logo'
+    });
+    // Classic 3-bar Codeforces logo (yellow, blue, red)
+    svg.appendChild(createSvgEl('rect', { x: '2', y: '8', width: '5', height: '14', rx: '1.4', fill: '#F4C10F' }));
+    svg.appendChild(createSvgEl('rect', { x: '9.5', y: '2', width: '5', height: '20', rx: '1.4', fill: '#1F8ACB' }));
+    svg.appendChild(createSvgEl('rect', { x: '17', y: '11', width: '5', height: '11', rx: '1.4', fill: '#D92B2B' }));
+    return svg;
+  }
+
+  function createSunIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '13',
+      height: '13',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-toggle-icon cfs-icon-sun'
+    });
+    svg.appendChild(createSvgEl('circle', { cx: '12', cy: '12', r: '4' }));
+    const rays = [
+      ['12', '2', '12', '4'], ['12', '20', '12', '22'],
+      ['4.93', '4.93', '6.34', '6.34'], ['17.66', '17.66', '19.07', '19.07'],
+      ['2', '12', '4', '12'], ['20', '12', '22', '12'],
+      ['4.93', '19.07', '6.34', '17.66'], ['17.66', '6.34', '19.07', '4.93']
+    ];
+    for (const [x1, y1, x2, y2] of rays) {
+      svg.appendChild(createSvgEl('line', { x1, y1, x2, y2 }));
+    }
+    return svg;
+  }
+
+  function createMoonIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '13',
+      height: '13',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-toggle-icon cfs-icon-moon'
+    });
+    svg.appendChild(
+      createSvgEl('path', { d: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z' })
+    );
+    return svg;
+  }
+
+  function createPlayIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '13',
+      height: '13',
+      fill: 'currentColor',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('polygon', { points: '6 4 20 12 6 20 6 4' }));
+    return svg;
+  }
+
+  function createSubmitIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '13',
+      height: '13',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2.2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('path', { d: 'M12 16V4' }));
+    svg.appendChild(createSvgEl('path', { d: 'm7 9 5-5 5 5' }));
+    svg.appendChild(createSvgEl('path', { d: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2' }));
+    return svg;
+  }
+
+  function setBtnLabel(btn, label, iconFactory) {
+    btn.replaceChildren();
+    if (iconFactory) btn.appendChild(iconFactory());
+    btn.appendChild(createEl('span', '', label));
+  }
 
   function createEl(tag, className, text) {
     const el = document.createElement(tag);
@@ -114,6 +225,22 @@
     await chrome.storage.local.set({ [timerKey]: timerState });
   }
 
+  function updateEditorHighlight() {
+    if (!editorTextarea || !highlightCodeEl) return;
+    const code = editorTextarea.value;
+    if (highlighter) {
+      const selectedOpt = langSelect?.options?.[langSelect.selectedIndex];
+      const frag = highlighter.highlight(code, langSelect?.value || '', selectedOpt?.textContent || '');
+      highlightCodeEl.replaceChildren(frag);
+    } else {
+      highlightCodeEl.textContent = code.endsWith('\n') || code.length === 0 ? `${code} ` : code;
+    }
+    if (highlightPreEl) {
+      highlightPreEl.scrollTop = editorTextarea.scrollTop;
+      highlightPreEl.scrollLeft = editorTextarea.scrollLeft;
+    }
+  }
+
   function updateLineNumbers() {
     if (!editorTextarea || !gutterEl) return;
     const count = editorTextarea.value.split('\n').length;
@@ -121,6 +248,11 @@
     for (let i = 1; i <= count; i++) lines.push(i);
     gutterEl.textContent = lines.join('\n');
     gutterEl.scrollTop = editorTextarea.scrollTop;
+  }
+
+  function syncEditorViews() {
+    updateLineNumbers();
+    updateEditorHighlight();
   }
 
   function renderTimer() {
@@ -172,7 +304,13 @@
 
   function applyTheme() {
     if (!root) return;
-    root.dataset.theme = settings.theme === 'light' ? 'light' : 'dark';
+    const isLight = settings.theme === 'light';
+    root.dataset.theme = isLight ? 'light' : 'dark';
+    if (themeToggleBtn) {
+      themeToggleBtn.setAttribute('aria-checked', String(isLight));
+      themeToggleBtn.classList.toggle('is-light', isLight);
+      themeToggleBtn.title = isLight ? 'Switch to One Dark theme' : 'Switch to One Light theme';
+    }
   }
 
   function buildUI(domDetails, draft) {
@@ -184,10 +322,19 @@
     topbar = createEl('header', 'cfs-topbar');
 
     const titleGroup = createEl('div', 'cfs-title-group');
-    titleGroup.appendChild(createEl('span', 'cfs-id-badge', problemInfo.problemKey));
 
-    const titleText = domDetails.title.replace(/^[A-Z0-9]+\.\s*/, '') || `Problem ${problemInfo.index}`;
-    titleGroup.appendChild(createEl('span', 'cfs-problem-title', titleText));
+    const logoLink = createEl('a', 'cfs-logo-link');
+    logoLink.href = 'https://codeforces.com/';
+    logoLink.title = 'Codeforces';
+    logoLink.appendChild(createCodeforcesLogo());
+    titleGroup.appendChild(logoLink);
+
+    titleGroup.appendChild(createEl('span', 'cfs-topbar-sep'));
+
+    const rawTitle = domDetails.title.replace(/^[A-Za-z0-9]+\.\s*/, '').trim() || `Problem ${problemInfo.index}`;
+    const fullProblemTitle = `${problemInfo.problemKey}. ${rawTitle}`;
+    titleGroup.appendChild(createEl('span', 'cfs-problem-title', fullProblemTitle));
+    root.dataset.fullTitle = fullProblemTitle;
 
     ratingBadge = createEl('span', `cfs-meta-pill ${ratingClass(domDetails.domRating)}`);
     ratingBadge.textContent = domDetails.domRating ? `★ ${domDetails.domRating}` : '★ —';
@@ -252,15 +399,18 @@
     timerBox.append(timerDisplay, timerToggleBtn, timerResetBtn);
     actionsGroup.appendChild(timerBox);
 
-    const themeBtn = createEl('button', 'cfs-ghost-btn', settings.theme === 'dark' ? 'Light' : 'Dark');
-    themeBtn.type = 'button';
-    themeBtn.addEventListener('click', async () => {
+    themeToggleBtn = createEl('button', 'cfs-theme-toggle');
+    themeToggleBtn.type = 'button';
+    themeToggleBtn.setAttribute('role', 'switch');
+    themeToggleBtn.setAttribute('aria-label', 'Toggle light and dark theme');
+    themeToggleBtn.append(createSunIcon(), createMoonIcon(), createEl('span', 'cfs-toggle-thumb'));
+    themeToggleBtn.addEventListener('click', async () => {
       const next = settings.theme === 'dark' ? 'light' : 'dark';
       await saveSettings({ theme: next });
-      themeBtn.textContent = next === 'dark' ? 'Light' : 'Dark';
       applyTheme();
     });
-    actionsGroup.appendChild(themeBtn);
+    actionsGroup.appendChild(themeToggleBtn);
+    applyTheme();
 
     const restoreBtn = createEl('button', 'cfs-ghost-btn', 'Original UI');
     restoreBtn.type = 'button';
@@ -304,24 +454,34 @@
 
     langSelect.addEventListener('change', async () => {
       await saveSettings({ defaultLanguageId: langSelect.value });
+      updateEditorHighlight();
       await saveDraft();
     });
 
     const btnGroup = createEl('div', 'cfs-btn-group');
-    runBtn = createEl('button', 'cfs-btn cfs-btn-run', 'Run Tests');
+    runBtn = createEl('button', 'cfs-btn cfs-btn-run');
     runBtn.type = 'button';
+    setBtnLabel(runBtn, 'Run Tests', createPlayIcon);
     runBtn.addEventListener('click', handleRunTests);
 
-    submitBtn = createEl('button', 'cfs-btn cfs-btn-submit', 'Submit');
+    submitBtn = createEl('button', 'cfs-btn cfs-btn-submit');
     submitBtn.type = 'button';
+    setBtnLabel(submitBtn, 'Submit', createSubmitIcon);
     submitBtn.addEventListener('click', handleSubmit);
 
     btnGroup.append(runBtn, submitBtn);
     editorToolbar.append(langSelect, btnGroup);
 
-    // Code editor
+    // Code editor (syntax-highlighted backdrop + transparent textarea)
     const editorWrap = createEl('div', 'cfs-editor-wrap');
     gutterEl = createEl('pre', 'cfs-editor-gutter', '1');
+
+    const editorStack = createEl('div', 'cfs-editor-stack');
+    highlightPreEl = createEl('pre', 'cfs-editor-highlight');
+    highlightPreEl.setAttribute('aria-hidden', 'true');
+    highlightCodeEl = createEl('code', 'cfs-editor-code');
+    highlightPreEl.appendChild(highlightCodeEl);
+
     editorTextarea = createEl('textarea', 'cfs-editor-textarea');
     editorTextarea.spellcheck = false;
     editorTextarea.autocapitalize = 'off';
@@ -332,13 +492,15 @@
 
     let draftSaveTimeout = null;
     editorTextarea.addEventListener('input', () => {
-      updateLineNumbers();
+      syncEditorViews();
       clearTimeout(draftSaveTimeout);
       draftSaveTimeout = setTimeout(saveDraft, 250);
     });
 
     editorTextarea.addEventListener('scroll', () => {
       gutterEl.scrollTop = editorTextarea.scrollTop;
+      highlightPreEl.scrollTop = editorTextarea.scrollTop;
+      highlightPreEl.scrollLeft = editorTextarea.scrollLeft;
     });
 
     editorTextarea.addEventListener('keydown', (e) => {
@@ -349,7 +511,7 @@
         const val = editorTextarea.value;
         editorTextarea.value = `${val.slice(0, start)}    ${val.slice(end)}`;
         editorTextarea.selectionStart = editorTextarea.selectionEnd = start + 4;
-        updateLineNumbers();
+        syncEditorViews();
         saveDraft();
       } else if (e.key === 'Enter') {
         const start = editorTextarea.selectionStart;
@@ -364,12 +526,13 @@
           const insertion = `\n${indent}${extra}`;
           editorTextarea.value = `${val.slice(0, start)}${insertion}${val.slice(end)}`;
           editorTextarea.selectionStart = editorTextarea.selectionEnd = start + insertion.length;
-          updateLineNumbers();
+          syncEditorViews();
         }
       }
     });
 
-    editorWrap.append(gutterEl, editorTextarea);
+    editorStack.append(highlightPreEl, editorTextarea);
+    editorWrap.append(gutterEl, editorStack);
 
     // Bottom panel (Test cases / Submission)
     const bottomPanel = createEl('div', 'cfs-bottom-panel');
@@ -423,7 +586,7 @@
     root.append(topbar, statusBanner, splitPane);
 
     setupDividerDrag(splitPane);
-    updateLineNumbers();
+    syncEditorViews();
     renderTimer();
     startTimerTicker();
     renderBottomPanel();
@@ -614,7 +777,7 @@
 
     isRunningTests = true;
     runBtn.disabled = true;
-    runBtn.textContent = 'Running...';
+    setBtnLabel(runBtn, 'Running...', createPlayIcon);
     activeBottomTab = 'tests';
     statusBanner.hidden = true;
 
@@ -656,7 +819,7 @@
 
     isRunningTests = false;
     runBtn.disabled = false;
-    runBtn.textContent = 'Run Tests';
+    setBtnLabel(runBtn, 'Run Tests', createPlayIcon);
   }
 
   async function handleSubmit() {
@@ -669,7 +832,7 @@
 
     isSubmitting = true;
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Submitting...';
+    setBtnLabel(submitBtn, 'Submitting...', createSubmitIcon);
     activeBottomTab = 'submission';
     lastSubmissionState = {
       kind: 'running',
@@ -686,7 +849,7 @@
 
     isSubmitting = false;
     submitBtn.disabled = false;
-    submitBtn.textContent = 'Submit';
+    setBtnLabel(submitBtn, 'Submit', createSubmitIcon);
 
     if (!res.ok) {
       lastSubmissionState = {
@@ -798,6 +961,9 @@
     if (isStudioActive) return;
     isStudioActive = true;
     document.body.classList.add('cf-studio-active');
+    if (statementTitleEl && root.dataset.fullTitle) {
+      statementTitleEl.textContent = root.dataset.fullTitle;
+    }
     splitLeft.appendChild(statementEl);
     document.body.appendChild(root);
     // Remove floating restore pill if present
@@ -811,6 +977,9 @@
     stopTimerTicker();
     clearTimeout(pollTimeoutId);
     document.body.classList.remove('cf-studio-active');
+    if (statementTitleEl && originalStatementTitle) {
+      statementTitleEl.textContent = originalStatementTitle;
+    }
     if (originalParent) {
       if (originalNextSibling) {
         originalParent.insertBefore(statementEl, originalNextSibling);
