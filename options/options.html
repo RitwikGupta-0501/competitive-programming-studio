@@ -72,11 +72,6 @@
         <h2>Layout &amp; Defaults</h2>
 
         <label class="field">
-          <span class="label">Codeforces Handle <span class="hint" style="display:inline;">(optional override)</span></span>
-          <input type="text" id="opt-cf-handle" placeholder="Auto-detected when logged in" autocomplete="off" spellcheck="false" />
-        </label>
-
-        <label class="field">
           <span class="label">Pane Layout</span>
           <select id="opt-layout">
             <option value="problem-left">Problem Left / Editor Right</option>
@@ -123,6 +118,37 @@
             <button type="button" id="btn-import-data" class="btn btn-secondary">Import</button>
             <input type="file" id="input-import-file" accept="application/json,.json" hidden />
           </div>
+        </div>
+      </section>
+
+      <!-- Connected Accounts / API Tokens -->
+      <section class="card card-full">
+        <div class="card-head">
+          <div>
+            <h2>Codeforces API Connection</h2>
+            <p class="subtitle">
+              Stored locally on this device only (never synced or exported). Create a key at
+              <a href="https://codeforces.com/settings/api" target="_blank" rel="noopener noreferrer" class="ext-link">codeforces.com/settings/api</a>.
+            </p>
+          </div>
+          <span id="cf-auth-badge" class="auth-badge">Not connected</span>
+        </div>
+
+        <div class="two-col">
+          <label class="field">
+            <span class="label">API Key</span>
+            <input type="text" id="opt-cf-key" placeholder="Paste your Codeforces API key" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span class="label">API Secret</span>
+            <input type="password" id="opt-cf-secret" placeholder="Paste your Codeforces API secret" autocomplete="off" spellcheck="false" />
+          </label>
+        </div>
+
+        <div class="actions-bar">
+          <span id="cf-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
+          <button type="button" id="btn-cf-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
+          <button type="button" id="btn-cf-connect" class="btn btn-primary">Save &amp; Verify</button>
         </div>
       </section>
 

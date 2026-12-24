@@ -37,7 +37,6 @@ const DEFAULT_SETTINGS = {
   editorActiveLine: true,
   editorCodeFolding: true,
   editorLineWrap: false,
-  cfHandle: '',
   customTemplates: {}
 };
 
@@ -51,7 +50,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elFontSize = document.getElementById('opt-font-size');
   const elTabSize = document.getElementById('opt-tab-size');
   const elLayout = document.getElementById('opt-layout');
-  const elCfHandle = document.getElementById('opt-cf-handle');
+  const elCfKey = document.getElementById('opt-cf-key');
+  const elCfSecret = document.getElementById('opt-cf-secret');
+  const elCfConnect = document.getElementById('btn-cf-connect');
+  const elCfDisconnect = document.getElementById('btn-cf-disconnect');
+  const elCfAuthBadge = document.getElementById('cf-auth-badge');
+  const elCfAuthMsg = document.getElementById('cf-auth-msg');
   const elPaneWidth = document.getElementById('opt-pane-width');
   const elPaneWidthVal = document.getElementById('opt-pane-width-val');
   const elDefaultLang = document.getElementById('opt-default-lang');
@@ -142,7 +146,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   elFontSize.value = String(settings.fontSize);
   elTabSize.value = String(settings.tabSize);
   elLayout.value = settings.layout;
-  elCfHandle.value = settings.cfHandle || '';
+
+  async function refreshCfAuthStatus() {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'GET_CF_AUTH_STATUS' });
+      if (res?.ok && res.configured) {
+        elCfAuthBadge.textContent = res.handle
+          ? `Connected (${res.handle})`
+          : `Saved (${res.apiKeyPreview})`;
+        elCfAuthBadge.classList.add('is-connected');
+        elCfDisconnect.hidden = false;
+        elCfKey.placeholder = `Saved: ${res.apiKeyPreview}`;
+        elCfSecret.placeholder = '••••••••••••';
+      } else {
+        elCfAuthBadge.textContent = 'Not connected';
+        elCfAuthBadge.classList.remove('is-connected');
+        elCfDisconnect.hidden = true;
+        elCfKey.placeholder = 'Paste your Codeforces API key';
+        elCfSecret.placeholder = 'Paste your Codeforces API secret';
+      }
+    } catch {
+      // ignore
+    }
+  }
+  await refreshCfAuthStatus();
   elPaneWidth.value = String(settings.problemPaneWidth);
   elPaneWidthVal.textContent = `${settings.problemPaneWidth}%`;
   elDefaultLang.value = String(settings.defaultLanguageId);
@@ -168,7 +195,40 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   elTabSize.addEventListener('change', () => save({ tabSize: Number(elTabSize.value) || 4 }));
   elLayout.addEventListener('change', () => save({ layout: elLayout.value }));
-  elCfHandle.addEventListener('change', () => save({ cfHandle: elCfHandle.value.trim() }, 'Handle saved'));
+
+  elCfConnect.addEventListener('click', async () => {
+    const apiKey = elCfKey.value.trim();
+    const apiSecret = elCfSecret.value.trim();
+    if (!apiKey || !apiSecret) {
+      elCfAuthMsg.textContent = 'Enter both API Key and API Secret.';
+      return;
+    }
+    elCfConnect.disabled = true;
+    elCfAuthMsg.textContent = 'Verifying...';
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'SAVE_CF_AUTH', apiKey, apiSecret });
+      if (!res?.ok) {
+        elCfAuthMsg.textContent = res?.error || 'Verification failed.';
+        return;
+      }
+      elCfKey.value = '';
+      elCfSecret.value = '';
+      elCfAuthMsg.textContent = res.message || 'Connected!';
+      await refreshCfAuthStatus();
+      showToast('API token saved');
+    } catch (err) {
+      elCfAuthMsg.textContent = err?.message || 'Failed to save API credentials.';
+    } finally {
+      elCfConnect.disabled = false;
+    }
+  });
+
+  elCfDisconnect.addEventListener('click', async () => {
+    await chrome.runtime.sendMessage({ type: 'CLEAR_CF_AUTH' });
+    elCfAuthMsg.textContent = 'Disconnected.';
+    await refreshCfAuthStatus();
+    showToast('Disconnected');
+  });
   elPaneWidth.addEventListener('input', () => {
     elPaneWidthVal.textContent = `${elPaneWidth.value}%`;
   });

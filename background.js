@@ -5,6 +5,7 @@ if (typeof importScripts === 'function' && !globalThis.CFStudioDB) {
 const DB = globalThis.CFStudioDB;
 const PROBLEM_CACHE_TS_KEY = 'cfStudioProblemStatsTs';
 const DETECTED_HANDLE_KEY = 'cfStudioDetectedHandle';
+const CF_AUTH_KEY = 'cfStudioCfAuth';
 const MIGRATION_FLAG_KEY = 'cfStudioMigratedToIDB_v1';
 const LEGACY_SETTINGS_KEY = 'cfStudioSettings';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -288,13 +289,96 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
-      if (type === 'SYNC_CF_PROFILE' || type === 'GET_CF_ANALYTICS') {
-        const handle = await resolveActiveHandle(message.handle);
-        if (!handle) {
-          sendResponse({ ok: false, error: 'No Codeforces handle found. Log in to Codeforces or set your handle in Settings.' });
+      if (type === 'GET_CF_AUTH_STATUS') {
+        const stored = await chrome.storage.local.get([CF_AUTH_KEY, DETECTED_HANDLE_KEY]);
+        const auth = stored[CF_AUTH_KEY];
+        const key = auth?.apiKey || '';
+        sendResponse({
+          ok: true,
+          configured: Boolean(key && auth?.apiSecret),
+          apiKeyPreview: key ? `${key.slice(0, 4)}…${key.slice(-4)}` : '',
+          handle: stored[DETECTED_HANDLE_KEY] || null
+        });
+        return;
+      }
+
+      if (type === 'SAVE_CF_AUTH') {
+        const apiKey = String(message.apiKey || '').trim();
+        const apiSecret = String(message.apiSecret || '').trim();
+        if (!apiKey || !apiSecret) {
+          sendResponse({ ok: false, error: 'Both API Key and API Secret are required.' });
           return;
         }
-        const analytics = await getOrSyncCfAnalytics(handle, type === 'SYNC_CF_PROFILE' || Boolean(message.forceRefresh));
+        const stored = await chrome.storage.local.get([DETECTED_HANDLE_KEY]);
+        const handle = String(stored[DETECTED_HANDLE_KEY] || '').trim();
+        if (!handle) {
+          // Save credentials even if user hasn't visited a CF problem page yet
+          await chrome.storage.local.set({ [CF_AUTH_KEY]: { apiKey, apiSecret, verifiedAt: null } });
+          sendResponse({
+            ok: true,
+            verified: false,
+            message: 'Credentials saved. Open any Codeforces page while logged in to link and verify your handle.'
+          });
+          return;
+        }
+
+        // Verify by making a signed user.info request for the logged-in handle
+        const verifyUrl = await buildSignedCfUrl('user.info', { handles: handle }, { apiKey, apiSecret });
+        const verifyRes = await fetch(verifyUrl);
+        const verifyJson = await verifyRes.json().catch(() => null);
+        if (!verifyRes.ok || verifyJson?.status !== 'OK') {
+          sendResponse({
+            ok: false,
+            error: verifyJson?.comment || `API verification failed (HTTP ${verifyRes.status}). Check your Key & Secret.`
+          });
+          return;
+        }
+
+        await chrome.storage.local.set({
+          [CF_AUTH_KEY]: { apiKey, apiSecret, verifiedAt: Date.now() }
+        });
+        sendResponse({
+          ok: true,
+          verified: true,
+          handle: verifyJson.result?.[0]?.handle || handle,
+          message: `Verified & connected as ${verifyJson.result?.[0]?.handle || handle}.`
+        });
+        return;
+      }
+
+      if (type === 'CLEAR_CF_AUTH') {
+        await chrome.storage.local.remove([CF_AUTH_KEY]);
+        sendResponse({ ok: true });
+        return;
+      }
+
+      if (type === 'SYNC_CF_PROFILE' || type === 'GET_CF_ANALYTICS') {
+        const stored = await chrome.storage.local.get([CF_AUTH_KEY, DETECTED_HANDLE_KEY]);
+        const auth = stored[CF_AUTH_KEY];
+        const handle = String(stored[DETECTED_HANDLE_KEY] || '').trim();
+
+        if (!auth?.apiKey || !auth?.apiSecret) {
+          sendResponse({
+            ok: false,
+            needsAuth: true,
+            error: 'Connect your Codeforces API Key & Secret in Settings to unlock analytics.'
+          });
+          return;
+        }
+        if (!handle) {
+          sendResponse({
+            ok: false,
+            needsLogin: true,
+            error: 'Open any Codeforces problem page while logged in so CF Studio can link your account.'
+          });
+          return;
+        }
+
+        const analytics = await getOrSyncCfAnalytics(
+          handle,
+          auth,
+          type === 'SYNC_CF_PROFILE' || Boolean(message.forceRefresh)
+        );
         sendResponse({ ok: true, analytics });
         return;
       }
@@ -417,21 +501,43 @@ async function fetchLatestSubmission(handle, contestId, index) {
 async function resolveActiveHandle(explicitHandle) {
   const direct = String(explicitHandle || '').trim();
   if (direct) return direct;
-
-  // Prefer manual override in chrome.storage.sync (or local fallback)
-  try {
-    const syncRes = await chrome.storage.sync.get([LEGACY_SETTINGS_KEY]);
-    const override = String(syncRes[LEGACY_SETTINGS_KEY]?.cfHandle || '').trim();
-    if (override) return override;
-  } catch {
-    // ignore
-  }
-
-  const localRes = await chrome.storage.local.get([LEGACY_SETTINGS_KEY, DETECTED_HANDLE_KEY]);
-  const localOverride = String(localRes[LEGACY_SETTINGS_KEY]?.cfHandle || '').trim();
-  if (localOverride) return localOverride;
-
+  const localRes = await chrome.storage.local.get([DETECTED_HANDLE_KEY]);
   return String(localRes[DETECTED_HANDLE_KEY] || '').trim() || null;
+}
+
+async function sha512Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest('SHA-512', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function randomSixChars() {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const arr = new Uint8Array(6);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (n) => chars[n % chars.length]).join('');
+}
+
+async function buildSignedCfUrl(method, params, auth) {
+  const allParams = {
+    ...params,
+    apiKey: auth.apiKey,
+    time: String(Math.floor(Date.now() / 1000))
+  };
+  const sortedEntries = Object.entries(allParams).sort(([ak, av], [bk, bv]) => {
+    if (ak !== bk) return ak < bk ? -1 : 1;
+    return String(av) < String(bv) ? -1 : String(av) > String(bv) ? 1 : 0;
+  });
+  const query = sortedEntries
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join('&');
+
+  const rand = randomSixChars();
+  const toSign = `${rand}/${method}?${query}#${auth.apiSecret}`;
+  const hash = await sha512Hex(toSign);
+  return `https://codeforces.com/api/${method}?${query}&apiSig=${rand}${hash}`;
 }
 
 function toLocalDateKey(unixSeconds) {
@@ -594,7 +700,7 @@ function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) 
   };
 }
 
-async function getOrSyncCfAnalytics(handle, forceRefresh = false) {
+async function getOrSyncCfAnalytics(handle, auth, forceRefresh = false) {
   const cacheId = `codeforces:${handle.toLowerCase()}`;
   const existing = await DB.get('ratings', cacheId);
   const isFresh = existing?.fetchedAt && Date.now() - existing.fetchedAt < PROFILE_TTL_MS;
@@ -603,11 +709,16 @@ async function getOrSyncCfAnalytics(handle, forceRefresh = false) {
     return existing.analytics;
   }
 
-  const encoded = encodeURIComponent(handle);
+  const [infoUrl, ratingUrl, statusUrl] = await Promise.all([
+    buildSignedCfUrl('user.info', { handles: handle }, auth),
+    buildSignedCfUrl('user.rating', { handle }, auth),
+    buildSignedCfUrl('user.status', { handle, from: '1', count: '10000' }, auth)
+  ]);
+
   const [infoRes, ratingRes, statusRes] = await Promise.all([
-    fetch(`https://codeforces.com/api/user.info?handles=${encoded}`),
-    fetch(`https://codeforces.com/api/user.rating?handle=${encoded}`),
-    fetch(`https://codeforces.com/api/user.status?handle=${encoded}&from=1&count=10000`)
+    fetch(infoUrl),
+    fetch(ratingUrl),
+    fetch(statusUrl)
   ]);
 
   if (!infoRes.ok || !statusRes.ok) {

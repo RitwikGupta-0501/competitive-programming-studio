@@ -55,8 +55,6 @@ function showBanner(text) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  const handleForm = document.getElementById('handle-form');
-  const handleInput = document.getElementById('handle-input');
   const btnSync = document.getElementById('btn-sync');
   const btnSettings = document.getElementById('btn-open-settings');
   const filtersEl = document.getElementById('table-filters');
@@ -88,11 +86,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderProblemsTable();
   });
 
-  handleForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const h = handleInput.value.trim();
-    if (!h) return;
-    await loadAnalytics(h, true);
+  btnSync.addEventListener('click', async () => {
+    await loadAnalytics(true);
   });
 
   async function loadUserData() {
@@ -111,7 +106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  async function loadAnalytics(explicitHandle = '', forceRefresh = false) {
+  async function loadAnalytics(forceRefresh = false) {
     btnSync.disabled = true;
     btnSync.textContent = 'Syncing...';
     showBanner('');
@@ -119,7 +114,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       const res = await chrome.runtime.sendMessage({
         type: forceRefresh ? 'SYNC_CF_PROFILE' : 'GET_CF_ANALYTICS',
-        handle: explicitHandle || undefined,
         forceRefresh
       });
 
@@ -130,14 +124,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       currentAnalytics = res.analytics;
-      handleInput.value = currentAnalytics.handle || explicitHandle;
       renderAll();
     } catch (err) {
       showBanner(err?.message || 'Failed to sync profile.');
       renderLocalOnlyStats();
     } finally {
       btnSync.disabled = false;
-      btnSync.textContent = 'Sync';
+      btnSync.textContent = 'Refresh';
     }
   }
 
@@ -589,5 +582,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   await loadUserData();
-  await loadAnalytics('', false);
+  await loadAnalytics(false);
 });
