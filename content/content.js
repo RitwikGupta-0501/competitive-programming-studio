@@ -13,8 +13,32 @@
   if (!statementEl) return;
 
   const STORAGE_SETTINGS_KEY = 'cfStudioSettings';
+  const PLATFORM = 'codeforces';
+  const namespacedKey = `${PLATFORM}:${problemInfo.problemKey}`;
   const draftKey = `cfStudioDraft:${problemInfo.problemKey}`;
   const timerKey = `cfStudioTimer:${problemInfo.problemKey}`;
+  const prefsStorage = chrome.storage?.sync || chrome.storage.local;
+
+  async function readPrefs() {
+    try {
+      const res = await prefsStorage.get([STORAGE_SETTINGS_KEY]);
+      if (res[STORAGE_SETTINGS_KEY]) return res[STORAGE_SETTINGS_KEY];
+    } catch {
+      // Fallback to local
+    }
+    const localRes = await chrome.storage.local.get([STORAGE_SETTINGS_KEY]);
+    return localRes[STORAGE_SETTINGS_KEY] || {};
+  }
+
+  async function writePrefs(nextPrefs) {
+    // Strip customTemplates before writing to chrome.storage.sync (8KB/item limit)
+    const { customTemplates: _ignored, ...smallPrefs } = nextPrefs;
+    try {
+      await prefsStorage.set({ [STORAGE_SETTINGS_KEY]: smallPrefs });
+    } catch {
+      await chrome.storage.local.set({ [STORAGE_SETTINGS_KEY]: smallPrefs });
+    }
+  }
 
   const DEFAULT_SETTINGS = {
     enabled: true,
@@ -341,20 +365,41 @@
   }
 
   async function loadInitialState() {
-    const stored = await chrome.storage.local.get([STORAGE_SETTINGS_KEY, draftKey, timerKey]);
+    const rawPrefs = await readPrefs();
+    let templates = {};
+    let draft = null;
+    let timer = null;
+
+    try {
+      const [tplRes, draftRes, timerRes] = await Promise.all([
+        chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' }),
+        chrome.runtime.sendMessage({ type: 'DB_GET_DRAFT', platform: PLATFORM, problemId: problemInfo.problemKey }),
+        chrome.runtime.sendMessage({ type: 'DB_GET_TIMER', platform: PLATFORM, problemId: problemInfo.problemKey })
+      ]);
+      if (tplRes?.ok && tplRes.templates) templates = tplRes.templates;
+      if (draftRes?.ok && draftRes.draft) draft = draftRes.draft;
+      if (timerRes?.ok && timerRes.timer) timer = timerRes.timer;
+    } catch {
+      // Fallback to legacy local keys if background is unavailable
+      const fallback = await chrome.storage.local.get([draftKey, timerKey]);
+      draft = fallback[draftKey] || null;
+      timer = fallback[timerKey] || null;
+    }
+
     settings = {
       ...DEFAULT_SETTINGS,
-      ...(stored[STORAGE_SETTINGS_KEY] || {}),
-      customTemplates: { ...(stored[STORAGE_SETTINGS_KEY]?.customTemplates || {}) }
+      ...rawPrefs,
+      customTemplates: { ...(rawPrefs.customTemplates || {}), ...templates }
     };
-    if (stored[timerKey]) {
-      timerState = { ...timerState, ...stored[timerKey] };
+
+    if (timer) {
+      timerState = { ...timerState, ...timer };
       if (timerState.running && timerState.lastStartedAt) {
         timerState.elapsedSec += Math.floor((Date.now() - timerState.lastStartedAt) / 1000);
         timerState.lastStartedAt = Date.now();
       }
     }
-    const draft = stored[draftKey] || null;
+
     if (draft?.byLang && typeof draft.byLang === 'object') {
       const savedDirty = draft.dirtyByLang || {};
       for (const [k, code] of Object.entries(draft.byLang)) {
@@ -379,7 +424,7 @@
 
   async function saveSettings(partial) {
     settings = { ...settings, ...partial };
-    await chrome.storage.local.set({ [STORAGE_SETTINGS_KEY]: settings });
+    await writePrefs(settings);
   }
 
   function getEditorValue() {
@@ -399,19 +444,36 @@
       draftByLang[key] = val;
       dirtyByLang[key] = true;
     }
-    await chrome.storage.local.set({
-      [draftKey]: {
-        code: val,
-        languageId: langSelect.value,
-        byLang: draftByLang,
-        dirtyByLang,
-        updatedAt: Date.now()
-      }
-    });
+    const payload = {
+      code: val,
+      languageId: langSelect.value,
+      byLang: draftByLang,
+      dirtyByLang,
+      updatedAt: Date.now()
+    };
+    try {
+      await chrome.runtime.sendMessage({
+        type: 'DB_SAVE_DRAFT',
+        platform: PLATFORM,
+        problemId: problemInfo.problemKey,
+        draft: payload
+      });
+    } catch {
+      await chrome.storage.local.set({ [draftKey]: payload });
+    }
   }
 
   async function saveTimer() {
-    await chrome.storage.local.set({ [timerKey]: timerState });
+    try {
+      await chrome.runtime.sendMessage({
+        type: 'DB_SAVE_TIMER',
+        platform: PLATFORM,
+        problemId: problemInfo.problemKey,
+        timer: timerState
+      });
+    } catch {
+      await chrome.storage.local.set({ [timerKey]: timerState });
+    }
   }
 
   function renderTimer() {
@@ -1224,14 +1286,14 @@
     document.body.appendChild(pill);
   }
 
-  // React to popup & settings page changes live
+  // React to popup & settings page changes live (sync or local)
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes[STORAGE_SETTINGS_KEY]) return;
+    if ((area !== 'sync' && area !== 'local') || !changes[STORAGE_SETTINGS_KEY]) return;
     const next = changes[STORAGE_SETTINGS_KEY].newValue || {};
     settings = {
       ...DEFAULT_SETTINGS,
       ...next,
-      customTemplates: { ...(next.customTemplates || {}) }
+      customTemplates: { ...(settings.customTemplates || {}) }
     };
     applyTheme();
     if (settings.enabled && !isStudioActive) {

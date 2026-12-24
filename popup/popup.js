@@ -1,4 +1,5 @@
 const STORAGE_SETTINGS_KEY = 'cfStudioSettings';
+const prefsStorage = chrome.storage?.sync || chrome.storage.local;
 
 const DEFAULT_SETTINGS = {
   enabled: true,
@@ -20,8 +21,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     chrome.runtime.openOptionsPage();
   });
 
-  const stored = await chrome.storage.local.get(STORAGE_SETTINGS_KEY);
-  let settings = { ...DEFAULT_SETTINGS, ...(stored[STORAGE_SETTINGS_KEY] || {}) };
+  let raw = {};
+  try {
+    const syncRes = await prefsStorage.get(STORAGE_SETTINGS_KEY);
+    raw = syncRes[STORAGE_SETTINGS_KEY] || {};
+  } catch {
+    // fallback
+  }
+  if (Object.keys(raw).length === 0) {
+    const localRes = await chrome.storage.local.get(STORAGE_SETTINGS_KEY);
+    raw = localRes[STORAGE_SETTINGS_KEY] || {};
+  }
+  let settings = { ...DEFAULT_SETTINGS, ...raw };
 
   toggleEnabled.checked = settings.enabled;
   toggleTags.checked = settings.showTags;
@@ -30,7 +41,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function save(partial) {
     settings = { ...settings, ...partial };
-    await chrome.storage.local.set({ [STORAGE_SETTINGS_KEY]: settings });
+    const { customTemplates: _ignored, ...smallPrefs } = settings;
+    try {
+      await prefsStorage.set({ [STORAGE_SETTINGS_KEY]: smallPrefs });
+    } catch {
+      await chrome.storage.local.set({ [STORAGE_SETTINGS_KEY]: smallPrefs });
+    }
   }
 
   toggleEnabled.addEventListener('change', () => save({ enabled: toggleEnabled.checked }));

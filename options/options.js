@@ -1,4 +1,25 @@
 const STORAGE_SETTINGS_KEY = 'cfStudioSettings';
+const prefsStorage = chrome.storage?.sync || chrome.storage.local;
+
+async function readPrefs() {
+  try {
+    const res = await prefsStorage.get([STORAGE_SETTINGS_KEY]);
+    if (res[STORAGE_SETTINGS_KEY]) return res[STORAGE_SETTINGS_KEY];
+  } catch {
+    // fallback
+  }
+  const localRes = await chrome.storage.local.get([STORAGE_SETTINGS_KEY]);
+  return localRes[STORAGE_SETTINGS_KEY] || {};
+}
+
+async function writePrefs(nextPrefs) {
+  const { customTemplates: _ignored, ...smallPrefs } = nextPrefs;
+  try {
+    await prefsStorage.set({ [STORAGE_SETTINGS_KEY]: smallPrefs });
+  } catch {
+    await chrome.storage.local.set({ [STORAGE_SETTINGS_KEY]: smallPrefs });
+  }
+}
 
 const DEFAULT_SETTINGS = {
   enabled: true,
@@ -33,6 +54,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elPaneWidthVal = document.getElementById('opt-pane-width-val');
   const elDefaultLang = document.getElementById('opt-default-lang');
   const elClearCache = document.getElementById('btn-clear-cache');
+  const elExportData = document.getElementById('btn-export-data');
+  const elImportData = document.getElementById('btn-import-data');
+  const elImportFile = document.getElementById('input-import-file');
   const elEdAutocomplete = document.getElementById('opt-ed-autocomplete');
   const elEdCloseBrackets = document.getElementById('opt-ed-close-brackets');
   const elEdBracketMatch = document.getElementById('opt-ed-bracket-match');
@@ -46,11 +70,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elResetTemplate = document.getElementById('btn-reset-template');
   const elToast = document.getElementById('save-toast');
 
-  const stored = await chrome.storage.local.get(STORAGE_SETTINGS_KEY);
+  const rawPrefs = await readPrefs();
+  let dbTemplates = {};
+  try {
+    const tplRes = await chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' });
+    if (tplRes?.ok && tplRes.templates) dbTemplates = tplRes.templates;
+  } catch {
+    // ignore
+  }
   let settings = {
     ...DEFAULT_SETTINGS,
-    ...(stored[STORAGE_SETTINGS_KEY] || {}),
-    customTemplates: { ...(stored[STORAGE_SETTINGS_KEY]?.customTemplates || {}) }
+    ...rawPrefs,
+    customTemplates: { ...(rawPrefs.customTemplates || {}), ...dbTemplates }
   };
 
   let activeTemplateLang = 'cpp';
@@ -71,7 +102,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function save(partial, msg = 'Saved') {
     settings = { ...settings, ...partial };
-    await chrome.storage.local.set({ [STORAGE_SETTINGS_KEY]: settings });
+    await writePrefs(settings);
     if (partial.theme) applyTheme(partial.theme);
     showToast(msg);
   }
@@ -148,18 +179,70 @@ document.addEventListener('DOMContentLoaded', async () => {
   elEdLineWrap.addEventListener('change', () => save({ editorLineWrap: elEdLineWrap.checked }));
 
   elSaveTemplate.addEventListener('click', async () => {
-    const nextTemplates = {
+    const code = elTemplateEditor.value;
+    settings.customTemplates = {
       ...(settings.customTemplates || {}),
-      [activeTemplateLang]: elTemplateEditor.value
+      [activeTemplateLang]: code
     };
-    await save({ customTemplates: nextTemplates }, `${TEMPLATE_LANG_LABELS[activeTemplateLang]} template saved`);
+    await chrome.runtime.sendMessage({
+      type: 'DB_SAVE_TEMPLATE',
+      langKey: activeTemplateLang,
+      code
+    });
+    showToast(`${TEMPLATE_LANG_LABELS[activeTemplateLang]} template saved`);
   });
 
   elResetTemplate.addEventListener('click', async () => {
     const nextTemplates = { ...(settings.customTemplates || {}) };
     delete nextTemplates[activeTemplateLang];
+    settings.customTemplates = nextTemplates;
     elTemplateEditor.value = STANDARD_TEMPLATES[activeTemplateLang] || '';
-    await save({ customTemplates: nextTemplates }, `Reset to standard ${TEMPLATE_LANG_LABELS[activeTemplateLang]} template`);
+    await chrome.runtime.sendMessage({
+      type: 'DB_DELETE_TEMPLATE',
+      langKey: activeTemplateLang
+    });
+    showToast(`Reset to standard ${TEMPLATE_LANG_LABELS[activeTemplateLang]} template`);
+  });
+
+  elExportData.addEventListener('click', async () => {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'DB_EXPORT_USER_DATA' });
+      if (!res?.ok) throw new Error(res?.error || 'Export failed');
+      const blob = new Blob([JSON.stringify(res.payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cf-studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup exported');
+    } catch {
+      showToast('Export failed');
+    }
+  });
+
+  elImportData.addEventListener('click', () => {
+    elImportFile.value = '';
+    elImportFile.click();
+  });
+
+  elImportFile.addEventListener('change', async () => {
+    const file = elImportFile.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const payload = JSON.parse(text);
+      const res = await chrome.runtime.sendMessage({ type: 'DB_IMPORT_USER_DATA', payload });
+      if (!res?.ok) throw new Error(res?.error || 'Import failed');
+      const tplRes = await chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' });
+      if (tplRes?.ok) {
+        settings.customTemplates = tplRes.templates || {};
+        elTemplateEditor.value = getEffectiveTemplate(activeTemplateLang);
+      }
+      showToast('Backup imported');
+    } catch {
+      showToast('Invalid backup file');
+    }
   });
 
   elClearCache.addEventListener('click', async () => {

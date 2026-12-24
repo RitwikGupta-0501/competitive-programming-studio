@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "description": "Side-by-side editor, timer, problem details, Run Tests via Codeforces Custom Invocation, and direct Submit — zero local server required.",
   "permissions": [
-    "storage"
+    "storage",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://codeforces.com/*"
@@ -12,6 +13,7 @@
   "background": {
     "service_worker": "background.js",
     "scripts": [
+      "db.js",
       "background.js"
     ]
   },

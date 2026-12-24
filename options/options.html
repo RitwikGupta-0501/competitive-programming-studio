@@ -103,9 +103,21 @@
         <div class="row">
           <div>
             <span class="label">Problem Stats Cache</span>
-            <span class="hint">Clears cached ratings, tags, and solved counts.</span>
+            <span class="hint">Clears rebuildable API cache only (never wipes notes, drafts, or templates).</span>
           </div>
           <button type="button" id="btn-clear-cache" class="btn btn-secondary">Clear Cache</button>
+        </div>
+
+        <div class="row">
+          <div>
+            <span class="label">Backup User Data</span>
+            <span class="hint">Export or restore notes, drafts, bookmarks, solve times, and templates as JSON.</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btn-export-data" class="btn btn-secondary">Export</button>
+            <button type="button" id="btn-import-data" class="btn btn-secondary">Import</button>
+            <input type="file" id="input-import-file" accept="application/json,.json" hidden />
+          </div>
         </div>
       </section>
 
