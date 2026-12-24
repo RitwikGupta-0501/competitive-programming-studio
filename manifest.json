@@ -10,7 +10,16 @@
     "https://codeforces.com/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "cf-studio@local.dev",
+      "strict_min_version": "121.0"
+    }
   },
   "action": {
     "default_popup": "popup/popup.html",
