@@ -26,8 +26,19 @@ function formatDuration(sec) {
   return `${s}s`;
 }
 
-function ratingColor(r) {
+function ratingColor(r, platform = 'codeforces') {
   const n = Number(r);
+  if (r === null || r === undefined || Number.isNaN(n)) return '#7f848e';
+  if (platform === 'atcoder') {
+    if (n < 400) return '#9ca3af';
+    if (n < 800) return '#a97142';
+    if (n < 1200) return '#2cbb5d';
+    if (n < 1600) return '#06b6d4';
+    if (n < 2000) return '#61afef';
+    if (n < 2400) return '#e5c07b';
+    if (n < 2800) return '#f59e0b';
+    return '#e06c75';
+  }
   if (!n) return '#7f848e';
   if (n < 1200) return '#9ca3af';
   if (n < 1400) return '#2cbb5d';
@@ -222,11 +233,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const handleEl = document.getElementById('profile-handle');
     handleEl.textContent = a.handle || '—';
-    handleEl.style.color = ratingColor(u.rating);
+    handleEl.style.color = ratingColor(u.rating, a.platform);
 
     const rankEl = document.getElementById('profile-rank');
-    rankEl.textContent = u.rank || 'Unrated';
-    rankEl.style.color = ratingColor(u.rating);
+    const cleanRank = u.rank && u.rank !== 'AtCoder' ? u.rank : 'Unrated';
+    rankEl.textContent = cleanRank;
+    rankEl.style.color = ratingColor(u.rating, a.platform);
 
     const defaultProfileLabel =
       a.platform === 'atcoder'
