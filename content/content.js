@@ -2,9 +2,8 @@
   if (document.getElementById('cf-studio-root')) return;
 
   const runner = window.CFStudioRunner;
-  const highlighter = window.CFStudioHighlighter;
   const templatesApi = window.CFStudioTemplates;
-  const autocompleteApi = window.CFStudioAutocomplete;
+  const codeMirrorApi = window.CFStudioCodeMirror;
   if (!runner) return;
 
   const problemInfo = runner.parseProblemInfoFromUrl();
@@ -26,6 +25,13 @@
     problemPaneWidth: 46,
     fontSize: 13.5,
     tabSize: 4,
+    editorAutocomplete: true,
+    editorCloseBrackets: true,
+    editorBracketMatching: true,
+    editorLineNumbers: true,
+    editorActiveLine: true,
+    editorCodeFolding: true,
+    editorLineWrap: false,
     customTemplates: {}
   };
 
@@ -37,7 +43,7 @@
   let draftByLang = {};
   let dirtyByLang = {};
   let currentLangKey = null;
-  let autocomplete = null;
+  let codeEditor = null;
   let originalParent = statementEl.parentElement;
   let originalNextSibling = statementEl.nextSibling;
   const statementTitleEl = statementEl.querySelector('.header .title');
@@ -52,7 +58,7 @@
   // DOM references
   let root, topbar, timerWidget, timerClockBtn, timerControls, timerDisplay, timerToggleBtn;
   let tagsContainer, tagsToggleBtn;
-  let ratingBadge, solvedBadge, editorTextarea, highlightCodeEl, highlightPreEl, gutterEl, langSelect;
+  let ratingBadge, solvedBadge, langSelect;
   let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
   let timerExpanded = false;
 
@@ -292,9 +298,6 @@
   }
 
   function resolveLangKey(langId, langLabel = '') {
-    if (highlighter?.detectLanguage) {
-      return highlighter.detectLanguage(langId, langLabel);
-    }
     const id = String(langId);
     const l = String(langLabel).toLowerCase();
     if (l.includes('python') || l.includes('pypy') || ['70', '31', '41', '40'].includes(id)) return 'python';
@@ -379,17 +382,26 @@
     await chrome.storage.local.set({ [STORAGE_SETTINGS_KEY]: settings });
   }
 
+  function getEditorValue() {
+    return codeEditor ? codeEditor.getValue() : '';
+  }
+
+  function setEditorValue(text) {
+    if (codeEditor) codeEditor.setValue(text);
+  }
+
   async function saveDraft(markDirty = false) {
-    if (!editorTextarea || !langSelect) return;
+    if (!codeEditor || !langSelect) return;
+    const val = getEditorValue();
     const selectedOpt = langSelect.options?.[langSelect.selectedIndex];
     const key = currentLangKey || resolveLangKey(langSelect.value, selectedOpt?.textContent || '');
     if (markDirty) {
-      draftByLang[key] = editorTextarea.value;
+      draftByLang[key] = val;
       dirtyByLang[key] = true;
     }
     await chrome.storage.local.set({
       [draftKey]: {
-        code: editorTextarea.value,
+        code: val,
         languageId: langSelect.value,
         byLang: draftByLang,
         dirtyByLang,
@@ -400,36 +412,6 @@
 
   async function saveTimer() {
     await chrome.storage.local.set({ [timerKey]: timerState });
-  }
-
-  function updateEditorHighlight() {
-    if (!editorTextarea || !highlightCodeEl) return;
-    const code = editorTextarea.value;
-    if (highlighter) {
-      const selectedOpt = langSelect?.options?.[langSelect.selectedIndex];
-      const frag = highlighter.highlight(code, langSelect?.value || '', selectedOpt?.textContent || '');
-      highlightCodeEl.replaceChildren(frag);
-    } else {
-      highlightCodeEl.textContent = code.endsWith('\n') || code.length === 0 ? `${code} ` : code;
-    }
-    if (highlightPreEl) {
-      highlightPreEl.scrollTop = editorTextarea.scrollTop;
-      highlightPreEl.scrollLeft = editorTextarea.scrollLeft;
-    }
-  }
-
-  function updateLineNumbers() {
-    if (!editorTextarea || !gutterEl) return;
-    const count = editorTextarea.value.split('\n').length;
-    const lines = [];
-    for (let i = 1; i <= count; i++) lines.push(i);
-    gutterEl.textContent = lines.join('\n');
-    gutterEl.scrollTop = editorTextarea.scrollTop;
-  }
-
-  function syncEditorViews() {
-    updateLineNumbers();
-    updateEditorHighlight();
   }
 
   function renderTimer() {
@@ -502,6 +484,9 @@
       const pct = Math.min(68, Math.max(32, Number(settings.problemPaneWidth) || 46));
       splitLeft.style.flexBasis = `${pct}%`;
       splitRight.style.flexBasis = `${100 - pct}%`;
+    }
+    if (codeEditor) {
+      codeEditor.updateOptions(settings);
     }
   }
 
@@ -690,24 +675,21 @@
 
     langSelect.addEventListener('change', async () => {
       // Only persist the previous buffer if the user actually modified it
-      if (currentLangKey && editorTextarea && dirtyByLang[currentLangKey]) {
-        draftByLang[currentLangKey] = editorTextarea.value;
+      if (currentLangKey && codeEditor && dirtyByLang[currentLangKey]) {
+        draftByLang[currentLangKey] = getEditorValue();
       }
 
       const nextLabel = getSelectedLangLabel();
       const nextKey = resolveLangKey(langSelect.value, nextLabel);
       currentLangKey = nextKey;
 
-      if (editorTextarea) {
-        if (dirtyByLang[nextKey] && draftByLang[nextKey] !== undefined) {
-          editorTextarea.value = draftByLang[nextKey];
-        } else {
-          editorTextarea.value = getStarterTemplate(langSelect.value, nextLabel);
-        }
-        editorTextarea.scrollTop = 0;
-        editorTextarea.scrollLeft = 0;
-        autocomplete?.hide();
-        syncEditorViews();
+      if (codeEditor) {
+        const nextDoc =
+          dirtyByLang[nextKey] && draftByLang[nextKey] !== undefined
+            ? draftByLang[nextKey]
+            : getStarterTemplate(langSelect.value, nextLabel);
+        codeEditor.setLanguage(nextKey, settings);
+        setEditorValue(nextDoc);
       }
 
       await saveSettings({ defaultLanguageId: langSelect.value });
@@ -734,15 +716,11 @@
     resetTemplateBtn.setAttribute('aria-label', 'Reset editor to language template');
     resetTemplateBtn.appendChild(createResetIcon());
     resetTemplateBtn.addEventListener('click', async () => {
-      if (!editorTextarea) return;
+      if (!codeEditor) return;
       const label = getSelectedLangLabel();
       delete draftByLang[currentLangKey];
       delete dirtyByLang[currentLangKey];
-      editorTextarea.value = getStarterTemplate(langSelect.value, label);
-      editorTextarea.scrollTop = 0;
-      editorTextarea.scrollLeft = 0;
-      autocomplete?.hide();
-      syncEditorViews();
+      setEditorValue(getStarterTemplate(langSelect.value, label));
       await saveDraft(false);
     });
     toolbarLeft.appendChild(resetTemplateBtn);
@@ -750,88 +728,30 @@
     btnGroup.append(runBtn, submitBtn);
     editorToolbar.append(toolbarLeft, btnGroup);
 
-    // Code editor (syntax-highlighted backdrop + transparent textarea)
-    const editorWrap = createEl('div', 'cfs-editor-wrap');
-    gutterEl = createEl('pre', 'cfs-editor-gutter', '1');
-
-    const editorStack = createEl('div', 'cfs-editor-stack');
-    highlightPreEl = createEl('pre', 'cfs-editor-highlight');
-    highlightPreEl.setAttribute('aria-hidden', 'true');
-    highlightCodeEl = createEl('code', 'cfs-editor-code');
-    highlightPreEl.appendChild(highlightCodeEl);
-
-    editorTextarea = createEl('textarea', 'cfs-editor-textarea');
-    editorTextarea.spellcheck = false;
-    editorTextarea.autocapitalize = 'off';
-    editorTextarea.autocomplete = 'off';
-    editorTextarea.setAttribute('wrap', 'off');
-    editorTextarea.placeholder = 'Write your solution here...';
-    const initialSaved = draftByLang[currentLangKey];
-    editorTextarea.value =
-      initialSaved !== undefined
-        ? initialSaved
+    // CodeMirror 6 editor mount
+    const editorWrap = createEl('div', 'cfs-editor-wrap cfs-cm-host');
+    const initialDoc =
+      dirtyByLang[currentLangKey] && draftByLang[currentLangKey] !== undefined
+        ? draftByLang[currentLangKey]
         : getStarterTemplate(langSelect.value, getSelectedLangLabel());
 
     let draftSaveTimeout = null;
-    editorTextarea.addEventListener('input', () => {
-      syncEditorViews();
-      clearTimeout(draftSaveTimeout);
-      draftSaveTimeout = setTimeout(() => saveDraft(true), 250);
-    });
-
-    editorTextarea.addEventListener('scroll', () => {
-      gutterEl.scrollTop = editorTextarea.scrollTop;
-      highlightPreEl.scrollTop = editorTextarea.scrollTop;
-      highlightPreEl.scrollLeft = editorTextarea.scrollLeft;
-    });
-
-    editorTextarea.addEventListener('keydown', (e) => {
-      if (autocomplete?.handleKeyDown(e)) {
-        return;
-      }
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        const spaces = ' '.repeat(Number(settings.tabSize) === 2 ? 2 : 4);
-        const start = editorTextarea.selectionStart;
-        const end = editorTextarea.selectionEnd;
-        const val = editorTextarea.value;
-        editorTextarea.value = `${val.slice(0, start)}${spaces}${val.slice(end)}`;
-        editorTextarea.selectionStart = editorTextarea.selectionEnd = start + spaces.length;
-        syncEditorViews();
-        saveDraft(true);
-      } else if (e.key === 'Enter') {
-        const spaces = ' '.repeat(Number(settings.tabSize) === 2 ? 2 : 4);
-        const start = editorTextarea.selectionStart;
-        const val = editorTextarea.value;
-        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
-        const line = val.slice(lineStart, start);
-        const indent = (line.match(/^\s*/) || [''])[0];
-        const extra = /[\{\:\(]\s*$/.test(line) ? spaces : '';
-        if (indent || extra) {
-          e.preventDefault();
-          const end = editorTextarea.selectionEnd;
-          const insertion = `\n${indent}${extra}`;
-          editorTextarea.value = `${val.slice(0, start)}${insertion}${val.slice(end)}`;
-          editorTextarea.selectionStart = editorTextarea.selectionEnd = start + insertion.length;
-          syncEditorViews();
-          saveDraft(true);
-        }
-      }
-    });
-
-    editorStack.append(highlightPreEl, editorTextarea);
-    if (autocompleteApi?.attach) {
-      autocomplete = autocompleteApi.attach({
-        textarea: editorTextarea,
-        container: editorStack,
-        getLangKey: () => currentLangKey || resolveLangKey(langSelect.value, getSelectedLangLabel()),
-        onApply: () => {
-          syncEditorViews();
-          saveDraft(true);
+    if (codeMirrorApi?.createCodeEditor) {
+      codeEditor = codeMirrorApi.createCodeEditor({
+        parent: editorWrap,
+        initialDoc,
+        langKey: currentLangKey,
+        options: settings,
+        onChange: () => {
+          clearTimeout(draftSaveTimeout);
+          draftSaveTimeout = setTimeout(() => saveDraft(true), 250);
         }
       });
+    } else {
+      editorWrap.appendChild(
+        createEl('p', 'cfs-muted', 'Editor bundle failed to load. Rebuild with npm run build.')
+      );
     }
-    editorWrap.append(gutterEl, editorStack);
 
     // Bottom panel (Test cases / Submission)
     const bottomPanel = createEl('div', 'cfs-bottom-panel');
@@ -886,7 +806,6 @@
 
     setupDividerDrag(splitPane);
     applyPreferences();
-    syncEditorViews();
     renderTimer();
     startTimerTicker();
     renderBottomPanel();
@@ -1065,7 +984,8 @@
 
   async function handleRunTests() {
     if (isRunningTests) return;
-    const code = editorTextarea.value.trim();
+    const rawCode = getEditorValue();
+    const code = rawCode.trim();
     if (!code) {
       showBanner('Write some code before running tests.', 'warn');
       return;
@@ -1089,7 +1009,7 @@
       renderBottomPanel();
 
       const res = await runner.runCustomTest({
-        sourceCode: editorTextarea.value,
+        sourceCode: rawCode,
         input: tc.input,
         programTypeId
       });
@@ -1124,7 +1044,8 @@
 
   async function handleSubmit() {
     if (isSubmitting) return;
-    const code = editorTextarea.value.trim();
+    const rawCode = getEditorValue();
+    const code = rawCode.trim();
     if (!code) {
       showBanner('Write some code before submitting.', 'warn');
       return;
@@ -1143,7 +1064,7 @@
 
     const res = await runner.submitSolution({
       problemInfo,
-      sourceCode: editorTextarea.value,
+      sourceCode: rawCode,
       programTypeId: langSelect.value
     });
 

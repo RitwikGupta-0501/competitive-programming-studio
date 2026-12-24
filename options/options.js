@@ -9,6 +9,13 @@ const DEFAULT_SETTINGS = {
   problemPaneWidth: 46,
   fontSize: 13.5,
   tabSize: 4,
+  editorAutocomplete: true,
+  editorCloseBrackets: true,
+  editorBracketMatching: true,
+  editorLineNumbers: true,
+  editorActiveLine: true,
+  editorCodeFolding: true,
+  editorLineWrap: false,
   customTemplates: {}
 };
 
@@ -26,6 +33,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elPaneWidthVal = document.getElementById('opt-pane-width-val');
   const elDefaultLang = document.getElementById('opt-default-lang');
   const elClearCache = document.getElementById('btn-clear-cache');
+  const elEdAutocomplete = document.getElementById('opt-ed-autocomplete');
+  const elEdCloseBrackets = document.getElementById('opt-ed-close-brackets');
+  const elEdBracketMatch = document.getElementById('opt-ed-bracket-match');
+  const elEdLineNumbers = document.getElementById('opt-ed-line-numbers');
+  const elEdActiveLine = document.getElementById('opt-ed-active-line');
+  const elEdFolding = document.getElementById('opt-ed-folding');
+  const elEdLineWrap = document.getElementById('opt-ed-line-wrap');
   const elTabs = document.getElementById('template-tabs');
   const elTemplateEditor = document.getElementById('template-editor');
   const elSaveTemplate = document.getElementById('btn-save-template');
@@ -98,6 +112,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   elPaneWidth.value = String(settings.problemPaneWidth);
   elPaneWidthVal.textContent = `${settings.problemPaneWidth}%`;
   elDefaultLang.value = String(settings.defaultLanguageId);
+  elEdAutocomplete.checked = settings.editorAutocomplete !== false;
+  elEdCloseBrackets.checked = settings.editorCloseBrackets !== false;
+  elEdBracketMatch.checked = settings.editorBracketMatching !== false;
+  elEdLineNumbers.checked = settings.editorLineNumbers !== false;
+  elEdActiveLine.checked = settings.editorActiveLine !== false;
+  elEdFolding.checked = settings.editorCodeFolding !== false;
+  elEdLineWrap.checked = Boolean(settings.editorLineWrap);
 
   renderTabs();
   elTemplateEditor.value = getEffectiveTemplate(activeTemplateLang);
@@ -118,6 +139,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   elPaneWidth.addEventListener('change', () => save({ problemPaneWidth: Number(elPaneWidth.value) || 46 }));
   elDefaultLang.addEventListener('change', () => save({ defaultLanguageId: elDefaultLang.value }));
+  elEdAutocomplete.addEventListener('change', () => save({ editorAutocomplete: elEdAutocomplete.checked }));
+  elEdCloseBrackets.addEventListener('change', () => save({ editorCloseBrackets: elEdCloseBrackets.checked }));
+  elEdBracketMatch.addEventListener('change', () => save({ editorBracketMatching: elEdBracketMatch.checked }));
+  elEdLineNumbers.addEventListener('change', () => save({ editorLineNumbers: elEdLineNumbers.checked }));
+  elEdActiveLine.addEventListener('change', () => save({ editorActiveLine: elEdActiveLine.checked }));
+  elEdFolding.addEventListener('change', () => save({ editorCodeFolding: elEdFolding.checked }));
+  elEdLineWrap.addEventListener('change', () => save({ editorLineWrap: elEdLineWrap.checked }));
 
   elSaveTemplate.addEventListener('click', async () => {
     const nextTemplates = {

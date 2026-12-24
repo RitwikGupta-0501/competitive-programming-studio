@@ -657,6 +657,46 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
 }
 
 /* Code editor with syntax-highlighted overlay */
+/* CodeMirror 6 host */
+.cfs-cm-host {
+  display: flex;
+  flex: 1;
+  min-height: 180px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.cfs-cm-host .cm-editor {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  outline: none;
+}
+
+.cfs-cm-host .cm-editor.cm-focused {
+  outline: none;
+}
+
+.cfs-cm-host .cm-tooltip {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35) !important;
+  overflow: hidden;
+}
+
+.cfs-cm-host .cm-tooltip-autocomplete > ul {
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace !important;
+  font-size: 12.5px !important;
+}
+
+.cfs-cm-host .cm-tooltip-autocomplete ul li[aria-selected] {
+  background: var(--accent-bg) !important;
+  color: var(--text-strong) !important;
+}
+
+/* Legacy code editor styles kept minimal */
 .cfs-editor-wrap {
   display: flex;
   flex: 1;
