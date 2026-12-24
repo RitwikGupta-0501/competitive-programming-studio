@@ -508,6 +508,21 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   order: 3;
 }
 
+.cfs-split-pane.is-left-collapsed .cfs-pane-left,
+.cfs-split-pane.is-left-collapsed .cfs-divider {
+  display: none;
+}
+
+.cfs-split-pane.is-left-collapsed .cfs-pane-right {
+  flex: 1 1 100% !important;
+}
+
+.cfs-icon-btn.is-active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+
 .cfs-pane-left {
   flex: 0 0 46%;
   min-width: 240px;
@@ -956,6 +971,66 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 10px;
+}
+
+.cfs-test-summary {
+  margin-bottom: 8px;
+}
+
+.cfs-diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.cfs-diff-col {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+
+.cfs-diff-head {
+  padding: 4px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: var(--surface-elev);
+  border-bottom: 1px solid var(--border);
+}
+
+.cfs-diff-line {
+  display: flex;
+  gap: 8px;
+  padding: 2px 8px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.cfs-diff-num {
+  min-width: 18px;
+  text-align: right;
+  color: var(--comment);
+  user-select: none;
+}
+
+.cfs-diff-line.is-match {
+  color: var(--text);
+}
+
+.cfs-diff-line.is-exp {
+  background: rgba(44, 187, 93, 0.14);
+  color: var(--green);
+}
+
+.cfs-diff-line.is-act {
+  background: rgba(224, 108, 117, 0.16);
+  color: var(--red);
 }
 
 .cfs-case-pill {

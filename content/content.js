@@ -87,6 +87,7 @@
   let tagsContainer, tagsToggleBtn;
   let ratingBadge, solvedBadge, userStatusBadge, bookmarkBtn, langSelect;
   let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
+  let collapsePaneBtn, isProblemPaneCollapsed = false;
   let timerExpanded = false;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -294,6 +295,37 @@
     bookmarkBtn.classList.toggle('is-bookmarked', isBookmarked);
     bookmarkBtn.title = isBookmarked ? 'Remove bookmark' : 'Bookmark problem';
     bookmarkBtn.setAttribute('aria-pressed', String(isBookmarked));
+  }
+
+  function createSidebarToggleIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '14',
+      height: '14',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }));
+    svg.appendChild(createSvgEl('line', { x1: '9', y1: '3', x2: '9', y2: '21' }));
+    return svg;
+  }
+
+  function toggleProblemPane() {
+    isProblemPaneCollapsed = !isProblemPaneCollapsed;
+    const paneEl = root?.querySelector('.cfs-split-pane');
+    if (paneEl) paneEl.classList.toggle('is-left-collapsed', isProblemPaneCollapsed);
+    if (collapsePaneBtn) {
+      collapsePaneBtn.setAttribute('aria-pressed', String(isProblemPaneCollapsed));
+      collapsePaneBtn.classList.toggle('is-active', isProblemPaneCollapsed);
+      collapsePaneBtn.title = isProblemPaneCollapsed
+        ? 'Show problem statement (Ctrl+B)'
+        : 'Collapse problem statement (Ctrl+B)';
+    }
   }
 
   function createGearIcon() {
@@ -636,6 +668,15 @@
 
     const titleGroup = createEl('div', 'cfs-title-group');
 
+    collapsePaneBtn = createEl('button', 'cfs-icon-btn');
+    collapsePaneBtn.type = 'button';
+    collapsePaneBtn.title = 'Collapse problem statement (Ctrl+B)';
+    collapsePaneBtn.setAttribute('aria-label', 'Toggle problem statement pane');
+    collapsePaneBtn.setAttribute('aria-pressed', 'false');
+    collapsePaneBtn.appendChild(createSidebarToggleIcon());
+    collapsePaneBtn.addEventListener('click', toggleProblemPane);
+    titleGroup.prepend(collapsePaneBtn);
+
     const logoLink = createEl('a', 'cfs-logo-link');
     logoLink.href = 'https://codeforces.com/';
     logoLink.title = 'Codeforces';
@@ -857,11 +898,13 @@
     const btnGroup = createEl('div', 'cfs-btn-group');
     runBtn = createEl('button', 'cfs-btn cfs-btn-run');
     runBtn.type = 'button';
+    runBtn.title = 'Run sample tests (Ctrl+Enter)';
     setBtnLabel(runBtn, 'Run Tests', createPlayIcon);
     runBtn.addEventListener('click', handleRunTests);
 
     submitBtn = createEl('button', 'cfs-btn cfs-btn-submit');
     submitBtn.type = 'button';
+    submitBtn.title = 'Submit solution (Ctrl+Shift+Enter)';
     setBtnLabel(submitBtn, 'Submit', createSubmitIcon);
     submitBtn.addEventListener('click', handleSubmit);
 
@@ -1028,13 +1071,17 @@
     }
 
     const pills = createEl('div', 'cfs-case-pills');
+    let passCount = 0;
+    let failCount = 0;
+    let errCount = 0;
     for (const tc of samples) {
       const result = testResults[tc.id];
       const pill = createEl('button', 'cfs-case-pill', tc.label);
       pill.type = 'button';
       if (tc.id === selectedTestId) pill.classList.add('is-selected');
-      if (result?.status === 'pass') pill.classList.add('is-pass');
-      if (result?.status === 'fail' || result?.status === 'error') pill.classList.add('is-fail');
+      if (result?.status === 'pass') { pill.classList.add('is-pass'); passCount += 1; }
+      if (result?.status === 'fail') { pill.classList.add('is-fail'); failCount += 1; }
+      if (result?.status === 'error') { pill.classList.add('is-fail'); errCount += 1; }
       if (result?.status === 'running') pill.classList.add('is-running');
       pill.addEventListener('click', () => {
         selectedTestId = tc.id;
@@ -1042,6 +1089,19 @@
       });
       pills.appendChild(pill);
     }
+
+    const totalCompleted = passCount + failCount + errCount;
+    if (totalCompleted > 0) {
+      const summaryRow = createEl('div', 'cfs-test-summary');
+      const allPassed = passCount === samples.length && failCount === 0 && errCount === 0;
+      const badgeClass = allPassed ? 'cfs-status-pass' : failCount > 0 || errCount > 0 ? 'cfs-status-fail' : 'cfs-status-done';
+      const parts = [`${passCount} / ${samples.length} Passed`];
+      if (failCount > 0) parts.push(`${failCount} Wrong Output`);
+      if (errCount > 0) parts.push(`${errCount} Error`);
+      summaryRow.appendChild(createEl('span', `cfs-status-badge ${badgeClass}`, parts.join(' · ')));
+      bottomBody.appendChild(summaryRow);
+    }
+
     bottomBody.appendChild(pills);
 
     const active = samples.find((s) => s.id === selectedTestId) || samples[0];
@@ -1091,8 +1151,12 @@
       }
       outWrap.appendChild(header);
 
-      const outPre = createEl('pre', 'cfs-io-output', result.output || result.error || '');
-      outWrap.appendChild(outPre);
+      if (result.status === 'fail' && active.expected.trim() !== '') {
+        outWrap.appendChild(renderSideBySideDiff(active.expected, result.output || ''));
+      } else {
+        const outPre = createEl('pre', 'cfs-io-output', result.output || result.error || '');
+        outWrap.appendChild(outPre);
+      }
 
       if (result.fallbackUrl) {
         const a = createEl('a', 'cfs-inline-link', 'Open Codeforces Custom Test ↗');
@@ -1104,6 +1168,37 @@
 
       bottomBody.appendChild(outWrap);
     }
+  }
+
+  function renderSideBySideDiff(expectedRaw, actualRaw) {
+    const expLines = runner.normalizeOutput(expectedRaw).split('\n');
+    const actLines = runner.normalizeOutput(actualRaw).split('\n');
+    const maxLen = Math.max(expLines.length, actLines.length);
+
+    const diffGrid = createEl('div', 'cfs-diff-grid');
+    const expCol = createEl('div', 'cfs-diff-col');
+    expCol.appendChild(createEl('div', 'cfs-diff-head', 'Expected'));
+    const actCol = createEl('div', 'cfs-diff-col');
+    actCol.appendChild(createEl('div', 'cfs-diff-head', 'Actual'));
+
+    for (let i = 0; i < maxLen; i++) {
+      const eLine = expLines[i];
+      const aLine = actLines[i];
+      const same = eLine === aLine;
+
+      const eRow = createEl('div', `cfs-diff-line ${same ? 'is-match' : 'is-exp'}`);
+      eRow.appendChild(createEl('span', 'cfs-diff-num', String(i + 1)));
+      eRow.appendChild(createEl('span', 'cfs-diff-text', eLine ?? ''));
+      expCol.appendChild(eRow);
+
+      const aRow = createEl('div', `cfs-diff-line ${same ? 'is-match' : 'is-act'}`);
+      aRow.appendChild(createEl('span', 'cfs-diff-num', String(i + 1)));
+      aRow.appendChild(createEl('span', 'cfs-diff-text', aLine ?? ''));
+      actCol.appendChild(aRow);
+    }
+
+    diffGrid.append(expCol, actCol);
+    return diffGrid;
   }
 
   let noteSaveTimeout = null;
@@ -1432,6 +1527,24 @@
     });
     document.body.appendChild(pill);
   }
+
+  // Keyboard shortcuts: Ctrl/Cmd+Enter (Run), Ctrl/Cmd+Shift+Enter (Submit), Ctrl/Cmd+B (Toggle problem pane)
+  window.addEventListener('keydown', (e) => {
+    if (!isStudioActive) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (!mod) return;
+
+    if (e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    } else if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleRunTests();
+    } else if (e.key.toLowerCase() === 'b' && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      toggleProblemPane();
+    }
+  });
 
   // React to popup & settings page changes live (sync or local)
   chrome.storage.onChanged.addListener((changes, area) => {
