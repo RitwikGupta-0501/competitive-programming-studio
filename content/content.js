@@ -4,6 +4,7 @@
   const runner = window.CFStudioRunner;
   const highlighter = window.CFStudioHighlighter;
   const templatesApi = window.CFStudioTemplates;
+  const autocompleteApi = window.CFStudioAutocomplete;
   if (!runner) return;
 
   const problemInfo = runner.parseProblemInfoFromUrl();
@@ -34,7 +35,9 @@
   let timerState = { elapsedSec: 0, running: false, lastStartedAt: null };
   let timerIntervalId = null;
   let draftByLang = {};
+  let dirtyByLang = {};
   let currentLangKey = null;
+  let autocomplete = null;
   let originalParent = statementEl.parentElement;
   let originalNextSibling = statementEl.nextSibling;
   const statementTitleEl = statementEl.querySelector('.header .title');
@@ -313,15 +316,25 @@
     return '';
   }
 
+  const LEGACY_TEMPLATES = [
+    `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    \n    return 0;\n}`,
+    `import sys\n\ndef solve():\n    data = sys.stdin.read().strip().split()\n    if not data:\n        return\n    \n\nif __name__ == "__main__":\n    solve()`,
+    `import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        \n    }\n}`,
+    `use std::io::{self, Read};\n\nfn main() {\n    let mut input = String::new();\n    io::stdin().read_to_string(&mut input).unwrap();\n    \n}`,
+    `'use strict';\nconst fs = require('fs');\n\nfunction solve() {\n    const data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);\n    if (!data.length || data[0] === '') return;\n    \n}\n\nsolve();`
+  ];
+
   function isStarterTemplate(code) {
     const trimmed = String(code || '').trim();
     if (!trimmed) return true;
     const langs = ['cpp', 'python', 'java', 'rust', 'js'];
-    return langs.some((k) => {
+    const matchesCurrent = langs.some((k) => {
       const std = templatesApi?.STANDARD_TEMPLATES?.[k] || '';
       const cust = settings.customTemplates?.[k] || '';
       return std.trim() === trimmed || (cust && cust.trim() === trimmed);
     });
+    if (matchesCurrent) return true;
+    return LEGACY_TEMPLATES.some((tpl) => tpl.trim() === trimmed);
   }
 
   async function loadInitialState() {
@@ -340,13 +353,22 @@
     }
     const draft = stored[draftKey] || null;
     if (draft?.byLang && typeof draft.byLang === 'object') {
-      draftByLang = { ...draft.byLang };
+      const savedDirty = draft.dirtyByLang || {};
+      for (const [k, code] of Object.entries(draft.byLang)) {
+        // Ignore empty or untouched starter/legacy templates so language switching always uses current templates
+        const hasEdits = savedDirty[k] === true || (code && !isStarterTemplate(code));
+        if (hasEdits) {
+          draftByLang[k] = code;
+          dirtyByLang[k] = true;
+        }
+      }
     } else if (draft?.code !== undefined) {
       // Backwards compatibility with older single-draft format
       const legacyKey = resolveLangKey(draft.languageId || settings.defaultLanguageId);
       const looksLikeCpp = /#include\s*</.test(draft.code);
-      if (!looksLikeCpp || legacyKey === 'cpp') {
+      if ((!looksLikeCpp || legacyKey === 'cpp') && !isStarterTemplate(draft.code)) {
         draftByLang[legacyKey] = draft.code;
+        dirtyByLang[legacyKey] = true;
       }
     }
     return draft;
@@ -357,16 +379,20 @@
     await chrome.storage.local.set({ [STORAGE_SETTINGS_KEY]: settings });
   }
 
-  async function saveDraft() {
+  async function saveDraft(markDirty = false) {
     if (!editorTextarea || !langSelect) return;
     const selectedOpt = langSelect.options?.[langSelect.selectedIndex];
     const key = currentLangKey || resolveLangKey(langSelect.value, selectedOpt?.textContent || '');
-    draftByLang[key] = editorTextarea.value;
+    if (markDirty) {
+      draftByLang[key] = editorTextarea.value;
+      dirtyByLang[key] = true;
+    }
     await chrome.storage.local.set({
       [draftKey]: {
         code: editorTextarea.value,
         languageId: langSelect.value,
         byLang: draftByLang,
+        dirtyByLang,
         updatedAt: Date.now()
       }
     });
@@ -663,8 +689,8 @@
     currentLangKey = resolveLangKey(langSelect.value, getSelectedLangLabel());
 
     langSelect.addEventListener('change', async () => {
-      // Save current buffer under the previous language before switching
-      if (currentLangKey && editorTextarea) {
+      // Only persist the previous buffer if the user actually modified it
+      if (currentLangKey && editorTextarea && dirtyByLang[currentLangKey]) {
         draftByLang[currentLangKey] = editorTextarea.value;
       }
 
@@ -673,20 +699,19 @@
       currentLangKey = nextKey;
 
       if (editorTextarea) {
-        const savedForNext = draftByLang[nextKey];
-        const nextTemplate = getStarterTemplate(langSelect.value, nextLabel);
-        if (savedForNext !== undefined && savedForNext.trim() !== '' && !isStarterTemplate(savedForNext)) {
-          editorTextarea.value = savedForNext;
+        if (dirtyByLang[nextKey] && draftByLang[nextKey] !== undefined) {
+          editorTextarea.value = draftByLang[nextKey];
         } else {
-          editorTextarea.value = nextTemplate;
+          editorTextarea.value = getStarterTemplate(langSelect.value, nextLabel);
         }
         editorTextarea.scrollTop = 0;
         editorTextarea.scrollLeft = 0;
+        autocomplete?.hide();
         syncEditorViews();
       }
 
       await saveSettings({ defaultLanguageId: langSelect.value });
-      await saveDraft();
+      await saveDraft(false);
     });
 
     const btnGroup = createEl('div', 'cfs-btn-group');
@@ -711,11 +736,14 @@
     resetTemplateBtn.addEventListener('click', async () => {
       if (!editorTextarea) return;
       const label = getSelectedLangLabel();
+      delete draftByLang[currentLangKey];
+      delete dirtyByLang[currentLangKey];
       editorTextarea.value = getStarterTemplate(langSelect.value, label);
       editorTextarea.scrollTop = 0;
       editorTextarea.scrollLeft = 0;
+      autocomplete?.hide();
       syncEditorViews();
-      await saveDraft();
+      await saveDraft(false);
     });
     toolbarLeft.appendChild(resetTemplateBtn);
 
@@ -748,7 +776,7 @@
     editorTextarea.addEventListener('input', () => {
       syncEditorViews();
       clearTimeout(draftSaveTimeout);
-      draftSaveTimeout = setTimeout(saveDraft, 250);
+      draftSaveTimeout = setTimeout(() => saveDraft(true), 250);
     });
 
     editorTextarea.addEventListener('scroll', () => {
@@ -758,6 +786,9 @@
     });
 
     editorTextarea.addEventListener('keydown', (e) => {
+      if (autocomplete?.handleKeyDown(e)) {
+        return;
+      }
       if (e.key === 'Tab') {
         e.preventDefault();
         const spaces = ' '.repeat(Number(settings.tabSize) === 2 ? 2 : 4);
@@ -767,7 +798,7 @@
         editorTextarea.value = `${val.slice(0, start)}${spaces}${val.slice(end)}`;
         editorTextarea.selectionStart = editorTextarea.selectionEnd = start + spaces.length;
         syncEditorViews();
-        saveDraft();
+        saveDraft(true);
       } else if (e.key === 'Enter') {
         const spaces = ' '.repeat(Number(settings.tabSize) === 2 ? 2 : 4);
         const start = editorTextarea.selectionStart;
@@ -783,11 +814,23 @@
           editorTextarea.value = `${val.slice(0, start)}${insertion}${val.slice(end)}`;
           editorTextarea.selectionStart = editorTextarea.selectionEnd = start + insertion.length;
           syncEditorViews();
+          saveDraft(true);
         }
       }
     });
 
     editorStack.append(highlightPreEl, editorTextarea);
+    if (autocompleteApi?.attach) {
+      autocomplete = autocompleteApi.attach({
+        textarea: editorTextarea,
+        container: editorStack,
+        getLangKey: () => currentLangKey || resolveLangKey(langSelect.value, getSelectedLangLabel()),
+        onApply: () => {
+          syncEditorViews();
+          saveDraft(true);
+        }
+      });
+    }
     editorWrap.append(gutterEl, editorStack);
 
     // Bottom panel (Test cases / Submission)

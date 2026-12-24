@@ -37,6 +37,7 @@
         "content/cf-runner.js",
         "content/templates.js",
         "content/highlighter.js",
+        "content/autocomplete.js",
         "content/content.js"
       ],
       "css": [
