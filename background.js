@@ -602,6 +602,7 @@ function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) 
   const attemptsByTag = {};
   const dailySolvedSets = {};
   const contestTimeBuckets = {};
+  const contestTimeByTopic = {};
 
   for (const sub of submissions) {
     const p = sub.problem || {};
@@ -653,12 +654,17 @@ function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) 
         sub.author?.participantType === 'CONTESTANT' &&
         typeof sub.relativeTimeSeconds === 'number' &&
         sub.relativeTimeSeconds > 0 &&
-        sub.relativeTimeSeconds < 21600 &&
-        p.rating
+        sub.relativeTimeSeconds < 21600
       ) {
-        const rb = String(p.rating);
-        if (!contestTimeBuckets[rb]) contestTimeBuckets[rb] = [];
-        contestTimeBuckets[rb].push(sub.relativeTimeSeconds);
+        if (p.rating) {
+          const rb = String(p.rating);
+          if (!contestTimeBuckets[rb]) contestTimeBuckets[rb] = [];
+          contestTimeBuckets[rb].push(sub.relativeTimeSeconds);
+        }
+        for (const tag of tags) {
+          if (!contestTimeByTopic[tag]) contestTimeByTopic[tag] = [];
+          contestTimeByTopic[tag].push(sub.relativeTimeSeconds);
+        }
       }
     }
   }
@@ -674,6 +680,12 @@ function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) 
   for (const [rb, times] of Object.entries(contestTimeBuckets)) {
     const sum = times.reduce((a, b) => a + b, 0);
     avgContestTimeByRating[rb] = Math.round(sum / times.length);
+  }
+
+  const avgContestTimeByTopic = {};
+  for (const [tag, times] of Object.entries(contestTimeByTopic)) {
+    const sum = times.reduce((a, b) => a + b, 0);
+    avgContestTimeByTopic[tag] = Math.round(sum / times.length);
   }
 
   const attemptedProblemIds = Array.from(seenSet).filter((k) => !solvedSet.has(k));
@@ -696,6 +708,7 @@ function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) 
     currentStreak,
     longestStreak,
     avgContestTimeByRating,
+    avgContestTimeByTopic,
     updatedAt: Date.now()
   };
 }

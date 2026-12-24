@@ -58,10 +58,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnSync = document.getElementById('btn-sync');
   const btnSettings = document.getElementById('btn-open-settings');
   const filtersEl = document.getElementById('table-filters');
+  const timeModeTabs = document.getElementById('time-mode-tabs');
+  const recRatingFilter = document.getElementById('rec-rating-filter');
 
   let currentAnalytics = null;
   let userData = { notes: [], bookmarks: [], timeSpent: [], problems: [] };
   let activeFilter = 'all';
+  let activeTimeMode = 'rating';
 
   // Sync theme
   try {
@@ -84,6 +87,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       t.classList.toggle('is-active', t === btn);
     }
     renderProblemsTable();
+  });
+
+  timeModeTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    activeTimeMode = btn.dataset.mode || 'rating';
+    for (const t of timeModeTabs.querySelectorAll('.tab-btn')) {
+      t.classList.toggle('is-active', t === btn);
+    }
+    if (currentAnalytics) {
+      renderSolveTimeBars(currentAnalytics);
+    }
+  });
+
+  recRatingFilter.addEventListener('change', () => {
+    if (currentAnalytics) {
+      renderRecommendations(currentAnalytics.attemptsByTag || {});
+    }
   });
 
   btnSync.addEventListener('click', async () => {
@@ -191,7 +212,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderRatingChart(a.ratingHistory || []);
     renderRatingBars(a.solvedByRating || {});
     renderTagsList(a.solvedByTag || {}, a.attemptsByTag || {});
-    renderSolveTimeBars(a.avgContestTimeByRating || {});
+    renderSolveTimeBars(a);
+    renderVerdictChart(a.verdicts || {});
+    renderRecommendations(a.attemptsByTag || {});
     renderProblemsTable();
   }
 
@@ -432,12 +455,62 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  function renderSolveTimeBars(avgContestTimeByRating) {
+  function renderSolveTimeBars(analytics) {
     const container = document.getElementById('time-bars');
     container.replaceChildren();
 
-    // Merge local practice timer averages by rating from cached problem metadata
     const probMap = new Map(userData.problems.map((p) => [p.id, p]));
+
+    if (activeTimeMode === 'topic') {
+      const contestByTopic = analytics.avgContestTimeByTopic || {};
+      const practiceByTopic = {};
+      for (const t of userData.timeSpent) {
+        if (!t.elapsedSec || t.elapsedSec < 10) continue;
+        const prob = probMap.get(t.id);
+        for (const tag of prob?.tags || []) {
+          if (!practiceByTopic[tag]) practiceByTopic[tag] = [];
+          practiceByTopic[tag].push(t.elapsedSec);
+        }
+      }
+
+      const allTags = Array.from(
+        new Set([...Object.keys(contestByTopic), ...Object.keys(practiceByTopic)])
+      );
+      if (allTags.length === 0) {
+        container.appendChild(
+          el('p', 'empty-msg', 'No topic solve time data yet. Use the timer or sync rated contests.')
+        );
+        return;
+      }
+
+      const items = allTags
+        .map((tag) => {
+          const pList = practiceByTopic[tag];
+          const avgSec = pList?.length
+            ? Math.round(pList.reduce((a, b) => a + b, 0) / pList.length)
+            : contestByTopic[tag];
+          return { label: `${tag} (${pList?.length ? 'timer' : 'contest'})`, avgSec };
+        })
+        .sort((a, b) => b.avgSec - a.avgSec)
+        .slice(0, 16);
+
+      const maxSec = Math.max(...items.map((x) => x.avgSec), 60);
+      for (const item of items) {
+        const row = el('div', 'bar-row');
+        row.appendChild(el('span', 'bar-label', item.label));
+        const track = el('div', 'bar-track');
+        const fill = el('div', 'bar-fill');
+        fill.style.width = `${Math.max(4, (item.avgSec / maxSec) * 100)}%`;
+        fill.style.background = 'var(--purple)';
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(el('span', 'bar-val', formatDuration(item.avgSec)));
+        container.appendChild(row);
+      }
+      return;
+    }
+
+    const avgContestTimeByRating = analytics.avgContestTimeByRating || {};
     const practiceBuckets = {};
     for (const t of userData.timeSpent) {
       if (!t.elapsedSec || t.elapsedSec < 10) continue;
@@ -486,6 +559,135 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       row.appendChild(el('span', 'bar-val', formatDuration(item.avgSec)));
       container.appendChild(row);
+    }
+  }
+
+  function renderVerdictChart(verdicts) {
+    const container = document.getElementById('verdict-chart');
+    container.replaceChildren();
+
+    const groups = [
+      { label: 'Accepted (AC)', count: verdicts.OK || 0, color: '#2cbb5d' },
+      { label: 'Wrong Answer (WA)', count: verdicts.WRONG_ANSWER || 0, color: '#e06c75' },
+      { label: 'Time Limit (TLE)', count: verdicts.TIME_LIMIT_EXCEEDED || 0, color: '#e5c07b' },
+      { label: 'Memory Limit (MLE)', count: verdicts.MEMORY_LIMIT_EXCEEDED || 0, color: '#c678dd' },
+      { label: 'Runtime Error (RE)', count: verdicts.RUNTIME_ERROR || 0, color: '#d19a66' },
+      { label: 'Compile Error (CE)', count: verdicts.COMPILATION_ERROR || 0, color: '#56b6c2' }
+    ];
+
+    const knownKeys = new Set([
+      'OK', 'WRONG_ANSWER', 'TIME_LIMIT_EXCEEDED', 'MEMORY_LIMIT_EXCEEDED',
+      'RUNTIME_ERROR', 'COMPILATION_ERROR'
+    ]);
+    let otherCount = 0;
+    for (const [k, v] of Object.entries(verdicts)) {
+      if (!knownKeys.has(k)) otherCount += v;
+    }
+    if (otherCount > 0) {
+      groups.push({ label: 'Other', count: otherCount, color: '#7f848e' });
+    }
+
+    const total = groups.reduce((acc, g) => acc + g.count, 0);
+    if (total === 0) {
+      container.appendChild(el('p', 'empty-msg', 'No submission verdicts yet.'));
+      return;
+    }
+
+    const size = 160;
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = 58;
+    const circ = 2 * Math.PI * r;
+
+    const svg = svgEl('svg', { viewBox: `0 0 ${size} ${size}`, class: 'verdict-donut' });
+    let offset = 0;
+    for (const g of groups) {
+      if (g.count <= 0) continue;
+      const frac = g.count / total;
+      const len = frac * circ;
+      const seg = svgEl('circle', {
+        cx,
+        cy,
+        r,
+        fill: 'none',
+        stroke: g.color,
+        'stroke-width': 22,
+        'stroke-dasharray': `${len} ${circ - len}`,
+        'stroke-dashoffset': String(-offset),
+        transform: `rotate(-90 ${cx} ${cy})`
+      });
+      const t = svgEl('title');
+      t.textContent = `${g.label}: ${g.count} (${Math.round(frac * 100)}%)`;
+      seg.appendChild(t);
+      svg.appendChild(seg);
+      offset += len;
+    }
+
+    const centerText = svgEl('text', {
+      x: cx,
+      y: cy + 5,
+      'text-anchor': 'middle',
+      fill: 'var(--text-strong)',
+      'font-size': 15,
+      'font-weight': 700
+    });
+    centerText.textContent = String(total);
+    svg.appendChild(centerText);
+
+    const legend = el('div', 'verdict-legend');
+    for (const g of groups.filter((x) => x.count > 0)) {
+      const pct = Math.round((g.count / total) * 100);
+      const row = el('div', 'verdict-row');
+      const name = el('span', 'verdict-name');
+      const dot = el('span', 'verdict-dot');
+      dot.style.background = g.color;
+      name.append(dot, el('span', '', g.label));
+      row.append(name, el('span', 'bar-val', `${g.count} (${pct}%)`));
+      legend.appendChild(row);
+    }
+
+    container.append(svg, legend);
+  }
+
+  function renderRecommendations(attemptsByTag) {
+    const container = document.getElementById('recommendations-list');
+    container.replaceChildren();
+
+    const ratingRange = recRatingFilter.value;
+    const weakTags = Object.entries(attemptsByTag)
+      .filter(([, s]) => s.attempts >= 3)
+      .map(([tag, s]) => ({
+        tag,
+        attempts: s.attempts,
+        accepted: s.accepted,
+        acRate: Math.round((s.accepted / s.attempts) * 100)
+      }))
+      .sort((a, b) => a.acRate - b.acRate || b.attempts - a.attempts)
+      .slice(0, 6);
+
+    if (weakTags.length === 0) {
+      container.appendChild(
+        el('p', 'empty-msg', 'Need at least 3 attempts in a topic to suggest weak areas.')
+      );
+      return;
+    }
+
+    for (const item of weakTags) {
+      const card = el('div', 'rec-item');
+      const meta = el('div', 'rec-meta');
+      meta.appendChild(el('span', 'rec-tag', item.tag));
+      meta.appendChild(
+        el('span', 'rec-sub', `${item.acRate}% AC (${item.accepted} / ${item.attempts} submissions)`)
+      );
+
+      const tagParam = ratingRange ? `${item.tag},${ratingRange}` : item.tag;
+      const link = el('a', 'rec-link', 'Practice ↗');
+      link.href = `https://codeforces.com/problemset?tags=${encodeURIComponent(tagParam)}&order=BY_SOLVED_DESC`;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+
+      card.append(meta, link);
+      container.appendChild(card);
     }
   }
 

@@ -117,10 +117,38 @@
 
       <div class="card">
         <div class="card-head">
-          <h2>Average Solve Time by Rating</h2>
-          <span class="subtitle">Contest API + local practice timer</span>
+          <h2>Average Solve Time</h2>
+          <div id="time-mode-tabs" class="tabs" role="tablist">
+            <button type="button" class="tab-btn is-active" data-mode="rating">By Rating</button>
+            <button type="button" class="tab-btn" data-mode="topic">By Topic</button>
+          </div>
         </div>
         <div id="time-bars" class="bars-list"></div>
+      </div>
+    </section>
+
+    <!-- Verdict Distribution + Weak Topic Recommendations -->
+    <section class="charts-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2>Verdict Distribution</h2>
+          <span class="subtitle">AC / WA / TLE / MLE / RE / CE</span>
+        </div>
+        <div id="verdict-chart" class="verdict-wrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Practice Recommendations</h2>
+          <select id="rec-rating-filter" class="mini-select" aria-label="Filter recommendation difficulty">
+            <option value="">Any Rating</option>
+            <option value="800-1200">800–1200</option>
+            <option value="1300-1600">1300–1600</option>
+            <option value="1700-2000">1700–2000</option>
+            <option value="2100-3500">2100+</option>
+          </select>
+        </div>
+        <div id="recommendations-list" class="rec-list"></div>
       </div>
     </section>
 
