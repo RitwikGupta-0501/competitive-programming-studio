@@ -38,7 +38,11 @@ function ratingColor(r) {
   return '#e06c75';
 }
 
-function problemUrl(rawId) {
+function problemUrl(platform, rawId) {
+  if (platform === 'atcoder') {
+    const contest = String(rawId || '').split('_')[0];
+    return `https://atcoder.jp/contests/${contest}/tasks/${rawId}`;
+  }
   const m = String(rawId || '').match(/^(\d+)([A-Za-z0-9]+)$/);
   if (!m) return 'https://codeforces.com/problemset';
   return `https://codeforces.com/problemset/problem/${m[1]}/${m[2]}`;
@@ -60,11 +64,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const filtersEl = document.getElementById('table-filters');
   const timeModeTabs = document.getElementById('time-mode-tabs');
   const recRatingFilter = document.getElementById('rec-rating-filter');
+  const platformTabs = document.getElementById('platform-tabs');
 
+  let combinedPayload = { platforms: {}, merged: null, errors: {} };
   let currentAnalytics = null;
   let userData = { notes: [], bookmarks: [], timeSpent: [], problems: [] };
   let activeFilter = 'all';
   let activeTimeMode = 'rating';
+  let activePlatform = 'all';
 
   // Sync theme
   try {
@@ -101,6 +108,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  platformTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    activePlatform = btn.dataset.platform || 'all';
+    for (const t of platformTabs.querySelectorAll('.tab-btn')) {
+      t.classList.toggle('is-active', t === btn);
+    }
+    selectPlatformView();
+  });
+
   recRatingFilter.addEventListener('change', () => {
     if (currentAnalytics) {
       renderRecommendations(currentAnalytics.attemptsByTag || {});
@@ -127,6 +144,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function selectPlatformView() {
+    if (activePlatform === 'all') {
+      currentAnalytics = combinedPayload.merged || null;
+    } else {
+      currentAnalytics = combinedPayload.platforms?.[activePlatform] || null;
+    }
+    if (currentAnalytics) {
+      showBanner(
+        activePlatform === 'all'
+          ? Object.values(combinedPayload.errors || {}).join(' · ')
+          : combinedPayload.errors?.[activePlatform] || ''
+      );
+      renderAll();
+    } else {
+      const msg =
+        activePlatform === 'atcoder'
+          ? 'Connect your AtCoder handle in Settings to see AtCoder analytics.'
+          : activePlatform === 'codeforces'
+            ? 'Connect your Codeforces API Key & Secret in Settings to see Codeforces analytics.'
+            : 'Connect Codeforces or AtCoder in Settings to unlock analytics.';
+      showBanner(msg);
+      renderLocalOnlyStats();
+    }
+  }
+
   async function loadAnalytics(forceRefresh = false) {
     btnSync.disabled = true;
     btnSync.textContent = 'Syncing...';
@@ -134,20 +176,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       const res = await chrome.runtime.sendMessage({
-        type: forceRefresh ? 'SYNC_CF_PROFILE' : 'GET_CF_ANALYTICS',
+        type: 'GET_COMBINED_ANALYTICS',
         forceRefresh
       });
 
       if (!res?.ok) {
-        showBanner(res?.error || 'Could not load Codeforces analytics.');
+        showBanner(res?.error || 'Could not load analytics.');
         renderLocalOnlyStats();
         return;
       }
 
-      currentAnalytics = res.analytics;
-      renderAll();
+      combinedPayload = {
+        platforms: res.platforms || {},
+        merged: res.merged || null,
+        errors: res.errors || {}
+      };
+      selectPlatformView();
     } catch (err) {
-      showBanner(err?.message || 'Failed to sync profile.');
+      showBanner(err?.message || 'Failed to sync analytics.');
       renderLocalOnlyStats();
     } finally {
       btnSync.disabled = false;
@@ -758,7 +804,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const tdProb = el('td');
       const a = el('a', 'prob-link', `${r.bookmarked ? '★ ' : ''}${r.rawId}${r.name ? `. ${r.name}` : ''}`);
-      a.href = problemUrl(r.rawId);
+      a.href = problemUrl(r.platform, r.rawId);
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       tdProb.appendChild(a);

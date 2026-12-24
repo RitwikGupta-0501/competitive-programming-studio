@@ -1,11 +1,16 @@
 if (typeof importScripts === 'function' && !globalThis.CFStudioDB) {
   importScripts('db.js');
 }
+if (typeof importScripts === 'function' && !globalThis.CFStudioAtCoder) {
+  importScripts('providers/atcoder.js');
+}
 
 const DB = globalThis.CFStudioDB;
+const AtCoder = globalThis.CFStudioAtCoder;
 const PROBLEM_CACHE_TS_KEY = 'cfStudioProblemStatsTs';
 const DETECTED_HANDLE_KEY = 'cfStudioDetectedHandle';
 const CF_AUTH_KEY = 'cfStudioCfAuth';
+const ATCODER_HANDLE_KEY = 'cfStudioAtCoderHandle';
 const MIGRATION_FLAG_KEY = 'cfStudioMigratedToIDB_v1';
 const LEGACY_SETTINGS_KEY = 'cfStudioSettings';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -349,6 +354,88 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (type === 'CLEAR_CF_AUTH') {
         await chrome.storage.local.remove([CF_AUTH_KEY]);
         sendResponse({ ok: true });
+        return;
+      }
+
+      if (type === 'GET_ATCODER_STATUS') {
+        const stored = await chrome.storage.local.get([ATCODER_HANDLE_KEY]);
+        sendResponse({ ok: true, handle: stored[ATCODER_HANDLE_KEY] || null });
+        return;
+      }
+
+      if (type === 'SAVE_ATCODER_HANDLE') {
+        const handle = String(message.handle || '').trim();
+        if (!handle) {
+          sendResponse({ ok: false, error: 'AtCoder handle is required.' });
+          return;
+        }
+        await chrome.storage.local.set({ [ATCODER_HANDLE_KEY]: handle });
+        try {
+          const analytics = await getOrSyncAtCoderAnalytics(handle, true);
+          sendResponse({
+            ok: true,
+            handle,
+            solvedCount: analytics.solvedCount,
+            message: `Connected AtCoder (${handle}): ${analytics.solvedCount} solved.`
+          });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || 'Failed to fetch AtCoder data.' });
+        }
+        return;
+      }
+
+      if (type === 'CLEAR_ATCODER_HANDLE') {
+        await chrome.storage.local.remove([ATCODER_HANDLE_KEY]);
+        sendResponse({ ok: true });
+        return;
+      }
+
+      if (type === 'SYNC_ATCODER_PROFILE' || type === 'GET_ATCODER_ANALYTICS') {
+        const stored = await chrome.storage.local.get([ATCODER_HANDLE_KEY]);
+        const handle = String(stored[ATCODER_HANDLE_KEY] || '').trim();
+        if (!handle) {
+          sendResponse({
+            ok: false,
+            needsAuth: true,
+            error: 'Connect your AtCoder handle in Settings to sync AtCoder analytics.'
+          });
+          return;
+        }
+        const analytics = await getOrSyncAtCoderAnalytics(
+          handle,
+          type === 'SYNC_ATCODER_PROFILE' || Boolean(message.forceRefresh)
+        );
+        sendResponse({ ok: true, analytics });
+        return;
+      }
+
+      if (type === 'GET_COMBINED_ANALYTICS') {
+        const forceRefresh = Boolean(message.forceRefresh);
+        const stored = await chrome.storage.local.get([CF_AUTH_KEY, DETECTED_HANDLE_KEY, ATCODER_HANDLE_KEY]);
+        const cfAuth = stored[CF_AUTH_KEY];
+        const cfHandle = String(stored[DETECTED_HANDLE_KEY] || '').trim();
+        const acHandle = String(stored[ATCODER_HANDLE_KEY] || '').trim();
+
+        const platforms = {};
+        const errors = {};
+
+        if (cfAuth?.apiKey && cfAuth?.apiSecret && cfHandle) {
+          try {
+            platforms.codeforces = await getOrSyncCfAnalytics(cfHandle, cfAuth, forceRefresh);
+          } catch (err) {
+            errors.codeforces = err?.message || 'Codeforces sync failed.';
+          }
+        }
+        if (acHandle) {
+          try {
+            platforms.atcoder = await getOrSyncAtCoderAnalytics(acHandle, forceRefresh);
+          } catch (err) {
+            errors.atcoder = err?.message || 'AtCoder sync failed.';
+          }
+        }
+
+        const merged = mergeAnalytics(platforms);
+        sendResponse({ ok: true, platforms, merged, errors });
         return;
       }
 
@@ -794,4 +881,100 @@ async function getOrSyncCfAnalytics(handle, auth, forceRefresh = false) {
   });
 
   return analytics;
+}
+
+async function getOrSyncAtCoderAnalytics(handle, forceRefresh = false) {
+  const cacheId = `atcoder:${handle.toLowerCase()}`;
+  const existing = await DB.get('ratings', cacheId);
+  const isFresh = existing?.fetchedAt && Date.now() - existing.fetchedAt < PROFILE_TTL_MS;
+
+  if (existing?.analytics && isFresh && !forceRefresh) {
+    return existing.analytics;
+  }
+
+  if (!AtCoder?.fetchAtCoderAnalytics) {
+    throw new Error('AtCoder provider module failed to load.');
+  }
+
+  const { analytics, subRecords } = await AtCoder.fetchAtCoderAnalytics(handle);
+  if (subRecords.length > 0) {
+    await DB.bulkPut('submissions', subRecords);
+  }
+  await DB.put('ratings', {
+    id: cacheId,
+    platform: 'atcoder',
+    handle,
+    analytics,
+    fetchedAt: Date.now()
+  });
+
+  return analytics;
+}
+
+function mergeAnalytics(platformsMap) {
+  const list = Object.values(platformsMap).filter(Boolean);
+  if (list.length === 0) return null;
+
+  const solvedProblemIds = [];
+  const attemptedProblemIds = [];
+  const verdicts = {};
+  const languages = {};
+  const solvedByRating = {};
+  const solvedByTag = {};
+  const attemptsByTag = {};
+  const dailyActivity = {};
+  let totalSubmissions = 0;
+
+  for (const a of list) {
+    totalSubmissions += a.totalSubmissions || 0;
+    solvedProblemIds.push(...(a.solvedProblemIds || []));
+    attemptedProblemIds.push(...(a.attemptedProblemIds || []));
+
+    for (const [k, v] of Object.entries(a.verdicts || {})) {
+      verdicts[k] = (verdicts[k] || 0) + v;
+    }
+    for (const [k, v] of Object.entries(a.languages || {})) {
+      languages[k] = (languages[k] || 0) + v;
+    }
+    for (const [k, v] of Object.entries(a.solvedByRating || {})) {
+      solvedByRating[k] = (solvedByRating[k] || 0) + v;
+    }
+    for (const [k, v] of Object.entries(a.solvedByTag || {})) {
+      solvedByTag[k] = (solvedByTag[k] || 0) + v;
+    }
+    for (const [k, v] of Object.entries(a.attemptsByTag || {})) {
+      if (!attemptsByTag[k]) attemptsByTag[k] = { attempts: 0, accepted: 0 };
+      attemptsByTag[k].attempts += v.attempts || 0;
+      attemptsByTag[k].accepted += v.accepted || 0;
+    }
+    for (const [day, count] of Object.entries(a.dailyActivity || {})) {
+      dailyActivity[day] = (dailyActivity[day] || 0) + count;
+    }
+  }
+
+  const { currentStreak, longestStreak } = computeStreaks(dailyActivity);
+  const cf = platformsMap.codeforces || null;
+
+  return {
+    platform: 'all',
+    handle: list.map((x) => `${x.platform === 'atcoder' ? 'AC' : 'CF'}: ${x.handle}`).join(' · '),
+    userInfo: cf?.userInfo || list[0]?.userInfo || null,
+    ratingHistory: cf?.ratingHistory || [],
+    totalSubmissions,
+    solvedCount: solvedProblemIds.length,
+    attemptedCount: attemptedProblemIds.length,
+    solvedProblemIds,
+    attemptedProblemIds,
+    verdicts,
+    languages,
+    solvedByRating,
+    solvedByTag,
+    attemptsByTag,
+    dailyActivity,
+    currentStreak,
+    longestStreak,
+    avgContestTimeByRating: cf?.avgContestTimeByRating || {},
+    avgContestTimeByTopic: cf?.avgContestTimeByTopic || {},
+    updatedAt: Math.max(...list.map((x) => x.updatedAt || 0))
+  };
 }

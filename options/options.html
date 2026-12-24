@@ -150,6 +150,29 @@
           <button type="button" id="btn-cf-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
           <button type="button" id="btn-cf-connect" class="btn btn-primary">Save &amp; Verify</button>
         </div>
+
+        <div class="divider"></div>
+
+        <div class="card-head">
+          <div>
+            <h3 style="margin:0;font-size:14px;color:var(--text-strong);">AtCoder Connection</h3>
+            <p class="subtitle">
+              Synced via the public AtCoder Problems API (no API key required).
+            </p>
+          </div>
+          <span id="ac-auth-badge" class="auth-badge">Not connected</span>
+        </div>
+
+        <label class="field">
+          <span class="label">AtCoder Handle</span>
+          <input type="text" id="opt-ac-handle" placeholder="Your AtCoder username" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <div class="actions-bar">
+          <span id="ac-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
+          <button type="button" id="btn-ac-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
+          <button type="button" id="btn-ac-connect" class="btn btn-primary">Save &amp; Sync</button>
+        </div>
       </section>
 
       <!-- Editor Features (CodeMirror 6) -->

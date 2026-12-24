@@ -56,6 +56,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elCfDisconnect = document.getElementById('btn-cf-disconnect');
   const elCfAuthBadge = document.getElementById('cf-auth-badge');
   const elCfAuthMsg = document.getElementById('cf-auth-msg');
+  const elAcHandle = document.getElementById('opt-ac-handle');
+  const elAcConnect = document.getElementById('btn-ac-connect');
+  const elAcDisconnect = document.getElementById('btn-ac-disconnect');
+  const elAcAuthBadge = document.getElementById('ac-auth-badge');
+  const elAcAuthMsg = document.getElementById('ac-auth-msg');
   const elPaneWidth = document.getElementById('opt-pane-width');
   const elPaneWidthVal = document.getElementById('opt-pane-width-val');
   const elDefaultLang = document.getElementById('opt-default-lang');
@@ -228,6 +233,57 @@ document.addEventListener('DOMContentLoaded', async () => {
     elCfAuthMsg.textContent = 'Disconnected.';
     await refreshCfAuthStatus();
     showToast('Disconnected');
+  });
+
+  async function refreshAtCoderStatus() {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'GET_ATCODER_STATUS' });
+      if (res?.ok && res.handle) {
+        elAcAuthBadge.textContent = `Connected (${res.handle})`;
+        elAcAuthBadge.classList.add('is-connected');
+        elAcDisconnect.hidden = false;
+        elAcHandle.value = res.handle;
+      } else {
+        elAcAuthBadge.textContent = 'Not connected';
+        elAcAuthBadge.classList.remove('is-connected');
+        elAcDisconnect.hidden = true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  await refreshAtCoderStatus();
+
+  elAcConnect.addEventListener('click', async () => {
+    const handle = elAcHandle.value.trim();
+    if (!handle) {
+      elAcAuthMsg.textContent = 'Enter your AtCoder handle.';
+      return;
+    }
+    elAcConnect.disabled = true;
+    elAcAuthMsg.textContent = 'Syncing AtCoder...';
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'SAVE_ATCODER_HANDLE', handle });
+      if (!res?.ok) {
+        elAcAuthMsg.textContent = res?.error || 'Failed to sync AtCoder.';
+        return;
+      }
+      elAcAuthMsg.textContent = res.message || 'Connected!';
+      await refreshAtCoderStatus();
+      showToast('AtCoder connected');
+    } catch (err) {
+      elAcAuthMsg.textContent = err?.message || 'AtCoder sync failed.';
+    } finally {
+      elAcConnect.disabled = false;
+    }
+  });
+
+  elAcDisconnect.addEventListener('click', async () => {
+    await chrome.runtime.sendMessage({ type: 'CLEAR_ATCODER_HANDLE' });
+    elAcHandle.value = '';
+    elAcAuthMsg.textContent = 'Disconnected.';
+    await refreshAtCoderStatus();
+    showToast('AtCoder disconnected');
   });
   elPaneWidth.addEventListener('input', () => {
     elPaneWidthVal.textContent = `${elPaneWidth.value}%`;
