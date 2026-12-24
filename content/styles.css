@@ -35,6 +35,8 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   --statement-bg: #242830;
   --statement-code: #1e2227;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --editor-font-size: 13.5px;
+  --editor-tab-size: 4;
 
   position: fixed;
   inset: 0;
@@ -284,6 +286,33 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   background: var(--surface-elev);
 }
 
+.cfs-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-elev);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cfs-icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+  border-color: var(--accent-border);
+}
+
+.cfs-toolbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .cfs-small-btn {
   padding: 3px 8px;
   font-size: 11px;
@@ -408,6 +437,18 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   flex: 1;
   min-height: 0;
   width: 100%;
+}
+
+.cfs-split-pane.is-editor-left .cfs-pane-right {
+  order: 1;
+}
+
+.cfs-split-pane.is-editor-left .cfs-divider {
+  order: 2;
+}
+
+.cfs-split-pane.is-editor-left .cfs-pane-left {
+  order: 3;
 }
 
 .cfs-pane-left {
@@ -635,7 +676,7 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   background: var(--surface);
   border-right: 1px solid var(--border);
   font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
-  font-size: 13.5px;
+  font-size: var(--editor-font-size);
   line-height: 1.55;
 }
 
@@ -658,9 +699,9 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   border: none;
   outline: none;
   font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
-  font-size: 13.5px;
+  font-size: var(--editor-font-size);
   line-height: 1.55;
-  tab-size: 4;
+  tab-size: var(--editor-tab-size);
   white-space: pre;
   overflow: auto;
   word-wrap: normal;

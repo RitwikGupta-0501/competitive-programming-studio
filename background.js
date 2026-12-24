@@ -18,6 +18,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (message?.type === 'OPEN_OPTIONS') {
+        await chrome.runtime.openOptionsPage();
+        sendResponse({ ok: true });
+        return;
+      }
+
       if (message?.type === 'GET_LATEST_SUBMISSION') {
         const data = await fetchLatestSubmission(message.handle, message.contestId, message.index);
         sendResponse({ ok: true, submission: data });

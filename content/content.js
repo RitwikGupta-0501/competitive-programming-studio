@@ -3,6 +3,7 @@
 
   const runner = window.CFStudioRunner;
   const highlighter = window.CFStudioHighlighter;
+  const templatesApi = window.CFStudioTemplates;
   if (!runner) return;
 
   const problemInfo = runner.parseProblemInfoFromUrl();
@@ -19,7 +20,12 @@
     enabled: true,
     theme: 'dark',
     defaultLanguageId: '91',
-    showTags: false
+    showTags: false,
+    layout: 'problem-left',
+    problemPaneWidth: 46,
+    fontSize: 13.5,
+    tabSize: 4,
+    customTemplates: {}
   };
 
   let settings = { ...DEFAULT_SETTINGS };
@@ -195,6 +201,28 @@
     ratingBadge.className = `cfs-meta-pill cfs-rating-pill ${ratingClass(rating)}`;
   }
 
+  function createGearIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '14',
+      height: '14',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('circle', { cx: '12', cy: '12', r: '3' }));
+    svg.appendChild(
+      createSvgEl('path', {
+        d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
+      })
+    );
+    return svg;
+  }
+
   function createPlayIcon() {
     const svg = createSvgEl('svg', {
       viewBox: '0 0 24 24',
@@ -275,20 +303,12 @@
 
   function getStarterTemplate(langId, langLabel = '') {
     const key = resolveLangKey(langId, langLabel);
-    if (key === 'cpp') {
-      return `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    \n    return 0;\n}\n`;
+    const custom = settings.customTemplates?.[key];
+    if (typeof custom === 'string' && custom.length > 0) {
+      return custom;
     }
-    if (key === 'python') {
-      return `import sys\n\ndef solve():\n    data = sys.stdin.read().strip().split()\n    if not data:\n        return\n    \n\nif __name__ == "__main__":\n    solve()\n`;
-    }
-    if (key === 'java') {
-      return `import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        \n    }\n}\n`;
-    }
-    if (key === 'rust') {
-      return `use std::io::{self, Read};\n\nfn main() {\n    let mut input = String::new();\n    io::stdin().read_to_string(&mut input).unwrap();\n    \n}\n`;
-    }
-    if (key === 'js') {
-      return `'use strict';\nconst fs = require('fs');\n\nfunction solve() {\n    const data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);\n    if (!data.length || data[0] === '') return;\n    \n}\n\nsolve();\n`;
+    if (templatesApi?.STANDARD_TEMPLATES?.[key]) {
+      return templatesApi.STANDARD_TEMPLATES[key];
     }
     return '';
   }
@@ -297,12 +317,20 @@
     const trimmed = String(code || '').trim();
     if (!trimmed) return true;
     const langs = ['cpp', 'python', 'java', 'rust', 'js'];
-    return langs.some((k) => getStarterTemplate('', k === 'js' ? 'node' : k).trim() === trimmed);
+    return langs.some((k) => {
+      const std = templatesApi?.STANDARD_TEMPLATES?.[k] || '';
+      const cust = settings.customTemplates?.[k] || '';
+      return std.trim() === trimmed || (cust && cust.trim() === trimmed);
+    });
   }
 
   async function loadInitialState() {
     const stored = await chrome.storage.local.get([STORAGE_SETTINGS_KEY, draftKey, timerKey]);
-    settings = { ...DEFAULT_SETTINGS, ...(stored[STORAGE_SETTINGS_KEY] || {}) };
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...(stored[STORAGE_SETTINGS_KEY] || {}),
+      customTemplates: { ...(stored[STORAGE_SETTINGS_KEY]?.customTemplates || {}) }
+    };
     if (stored[timerKey]) {
       timerState = { ...timerState, ...stored[timerKey] };
       if (timerState.running && timerState.lastStartedAt) {
@@ -316,7 +344,10 @@
     } else if (draft?.code !== undefined) {
       // Backwards compatibility with older single-draft format
       const legacyKey = resolveLangKey(draft.languageId || settings.defaultLanguageId);
-      draftByLang[legacyKey] = draft.code;
+      const looksLikeCpp = /#include\s*</.test(draft.code);
+      if (!looksLikeCpp || legacyKey === 'cpp') {
+        draftByLang[legacyKey] = draft.code;
+      }
     }
     return draft;
   }
@@ -430,6 +461,24 @@
     statusBanner.appendChild(closeBtn);
   }
 
+  function applyPreferences() {
+    if (!root) return;
+    const fontSize = Math.min(22, Math.max(11, Number(settings.fontSize) || 13.5));
+    const tabSize = Number(settings.tabSize) === 2 ? 2 : 4;
+    root.style.setProperty('--editor-font-size', `${fontSize}px`);
+    root.style.setProperty('--editor-tab-size', String(tabSize));
+
+    const paneEl = root.querySelector('.cfs-split-pane');
+    if (paneEl) {
+      paneEl.classList.toggle('is-editor-left', settings.layout === 'editor-left');
+    }
+    if (splitLeft && splitRight) {
+      const pct = Math.min(68, Math.max(32, Number(settings.problemPaneWidth) || 46));
+      splitLeft.style.flexBasis = `${pct}%`;
+      splitRight.style.flexBasis = `${100 - pct}%`;
+    }
+  }
+
   function applyTheme() {
     if (!root) return;
     const isLight = settings.theme === 'light';
@@ -439,6 +488,7 @@
       themeToggleBtn.classList.toggle('is-light', isLight);
       themeToggleBtn.title = isLight ? 'Switch to One Dark theme' : 'Switch to One Light theme';
     }
+    applyPreferences();
   }
 
   function buildUI(domDetails, draft) {
@@ -559,6 +609,16 @@
     actionsGroup.appendChild(themeToggleBtn);
     applyTheme();
 
+    const settingsBtn = createEl('button', 'cfs-icon-btn');
+    settingsBtn.type = 'button';
+    settingsBtn.title = 'CF Studio Settings & Templates';
+    settingsBtn.setAttribute('aria-label', 'Open CF Studio Settings');
+    settingsBtn.appendChild(createGearIcon());
+    settingsBtn.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
+    });
+    actionsGroup.appendChild(settingsBtn);
+
     const restoreBtn = createEl('button', 'cfs-ghost-btn', 'Original UI');
     restoreBtn.type = 'button';
     restoreBtn.addEventListener('click', async () => {
@@ -614,10 +674,11 @@
 
       if (editorTextarea) {
         const savedForNext = draftByLang[nextKey];
-        if (savedForNext !== undefined && (!isStarterTemplate(savedForNext) || savedForNext.trim() !== '')) {
+        const nextTemplate = getStarterTemplate(langSelect.value, nextLabel);
+        if (savedForNext !== undefined && savedForNext.trim() !== '' && !isStarterTemplate(savedForNext)) {
           editorTextarea.value = savedForNext;
         } else {
-          editorTextarea.value = getStarterTemplate(langSelect.value, nextLabel);
+          editorTextarea.value = nextTemplate;
         }
         editorTextarea.scrollTop = 0;
         editorTextarea.scrollLeft = 0;
@@ -639,8 +700,27 @@
     setBtnLabel(submitBtn, 'Submit', createSubmitIcon);
     submitBtn.addEventListener('click', handleSubmit);
 
+    const toolbarLeft = createEl('div', 'cfs-toolbar-left');
+    toolbarLeft.appendChild(langSelect);
+
+    const resetTemplateBtn = createEl('button', 'cfs-icon-btn');
+    resetTemplateBtn.type = 'button';
+    resetTemplateBtn.title = 'Reset editor to language template';
+    resetTemplateBtn.setAttribute('aria-label', 'Reset editor to language template');
+    resetTemplateBtn.appendChild(createResetIcon());
+    resetTemplateBtn.addEventListener('click', async () => {
+      if (!editorTextarea) return;
+      const label = getSelectedLangLabel();
+      editorTextarea.value = getStarterTemplate(langSelect.value, label);
+      editorTextarea.scrollTop = 0;
+      editorTextarea.scrollLeft = 0;
+      syncEditorViews();
+      await saveDraft();
+    });
+    toolbarLeft.appendChild(resetTemplateBtn);
+
     btnGroup.append(runBtn, submitBtn);
-    editorToolbar.append(langSelect, btnGroup);
+    editorToolbar.append(toolbarLeft, btnGroup);
 
     // Code editor (syntax-highlighted backdrop + transparent textarea)
     const editorWrap = createEl('div', 'cfs-editor-wrap');
@@ -680,20 +760,22 @@
     editorTextarea.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
+        const spaces = ' '.repeat(Number(settings.tabSize) === 2 ? 2 : 4);
         const start = editorTextarea.selectionStart;
         const end = editorTextarea.selectionEnd;
         const val = editorTextarea.value;
-        editorTextarea.value = `${val.slice(0, start)}    ${val.slice(end)}`;
-        editorTextarea.selectionStart = editorTextarea.selectionEnd = start + 4;
+        editorTextarea.value = `${val.slice(0, start)}${spaces}${val.slice(end)}`;
+        editorTextarea.selectionStart = editorTextarea.selectionEnd = start + spaces.length;
         syncEditorViews();
         saveDraft();
       } else if (e.key === 'Enter') {
+        const spaces = ' '.repeat(Number(settings.tabSize) === 2 ? 2 : 4);
         const start = editorTextarea.selectionStart;
         const val = editorTextarea.value;
         const lineStart = val.lastIndexOf('\n', start - 1) + 1;
         const line = val.slice(lineStart, start);
         const indent = (line.match(/^\s*/) || [''])[0];
-        const extra = /[\{\:\(]\s*$/.test(line) ? '    ' : '';
+        const extra = /[\{\:\(]\s*$/.test(line) ? spaces : '';
         if (indent || extra) {
           e.preventDefault();
           const end = editorTextarea.selectionEnd;
@@ -760,6 +842,7 @@
     root.append(topbar, statusBanner, splitPane);
 
     setupDividerDrag(splitPane);
+    applyPreferences();
     syncEditorViews();
     renderTimer();
     startTimerTicker();
@@ -1177,11 +1260,15 @@
     document.body.appendChild(pill);
   }
 
-  // React to popup setting changes live
+  // React to popup & settings page changes live
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes[STORAGE_SETTINGS_KEY]) return;
     const next = changes[STORAGE_SETTINGS_KEY].newValue || {};
-    settings = { ...DEFAULT_SETTINGS, ...next };
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...next,
+      customTemplates: { ...(next.customTemplates || {}) }
+    };
     applyTheme();
     if (settings.enabled && !isStudioActive) {
       activateStudio();

@@ -12,8 +12,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const toggleTags = document.getElementById('toggle-tags');
   const selectTheme = document.getElementById('select-theme');
   const selectLang = document.getElementById('select-lang');
+  const btnOpenSettings = document.getElementById('btn-open-settings');
   const btnRefreshCache = document.getElementById('btn-refresh-cache');
   const statusMsg = document.getElementById('status-msg');
+
+  btnOpenSettings.addEventListener('click', () => {
+    chrome.runtime.openOptionsPage();
+  });
 
   const stored = await chrome.storage.local.get(STORAGE_SETTINGS_KEY);
   let settings = { ...DEFAULT_SETTINGS, ...(stored[STORAGE_SETTINGS_KEY] || {}) };

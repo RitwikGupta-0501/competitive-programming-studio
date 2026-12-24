@@ -21,6 +21,7 @@
       "strict_min_version": "121.0"
     }
   },
+  "options_page": "options/options.html",
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "CF Studio Settings"
@@ -34,6 +35,7 @@
       ],
       "js": [
         "content/cf-runner.js",
+        "content/templates.js",
         "content/highlighter.js",
         "content/content.js"
       ],
