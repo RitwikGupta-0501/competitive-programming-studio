@@ -27,6 +27,8 @@
   let testResults = {};
   let timerState = { elapsedSec: 0, running: false, lastStartedAt: null };
   let timerIntervalId = null;
+  let draftByLang = {};
+  let currentLangKey = null;
   let originalParent = statementEl.parentElement;
   let originalNextSibling = statementEl.nextSibling;
   const statementTitleEl = statementEl.querySelector('.header .title');
@@ -258,18 +260,44 @@
     return 'cf-rate-gm';
   }
 
-  function getStarterTemplate(langId) {
+  function resolveLangKey(langId, langLabel = '') {
+    if (highlighter?.detectLanguage) {
+      return highlighter.detectLanguage(langId, langLabel);
+    }
     const id = String(langId);
-    if (['91', '89', '54', '73', '61', '50', '42'].includes(id)) {
+    const l = String(langLabel).toLowerCase();
+    if (l.includes('python') || l.includes('pypy') || ['70', '31', '41', '40'].includes(id)) return 'python';
+    if ((l.includes('java') && !l.includes('javascript')) || ['87', '60', '36'].includes(id)) return 'java';
+    if (l.includes('rust') || ['75', '49'].includes(id)) return 'rust';
+    if (l.includes('node') || l.includes('javascript') || ['55', '34'].includes(id)) return 'js';
+    return 'cpp';
+  }
+
+  function getStarterTemplate(langId, langLabel = '') {
+    const key = resolveLangKey(langId, langLabel);
+    if (key === 'cpp') {
       return `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    \n    return 0;\n}\n`;
     }
-    if (['70', '31', '41', '40'].includes(id)) {
+    if (key === 'python') {
       return `import sys\n\ndef solve():\n    data = sys.stdin.read().strip().split()\n    if not data:\n        return\n    \n\nif __name__ == "__main__":\n    solve()\n`;
     }
-    if (['87', '60', '36'].includes(id)) {
+    if (key === 'java') {
       return `import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        \n    }\n}\n`;
     }
+    if (key === 'rust') {
+      return `use std::io::{self, Read};\n\nfn main() {\n    let mut input = String::new();\n    io::stdin().read_to_string(&mut input).unwrap();\n    \n}\n`;
+    }
+    if (key === 'js') {
+      return `'use strict';\nconst fs = require('fs');\n\nfunction solve() {\n    const data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);\n    if (!data.length || data[0] === '') return;\n    \n}\n\nsolve();\n`;
+    }
     return '';
+  }
+
+  function isStarterTemplate(code) {
+    const trimmed = String(code || '').trim();
+    if (!trimmed) return true;
+    const langs = ['cpp', 'python', 'java', 'rust', 'js'];
+    return langs.some((k) => getStarterTemplate('', k === 'js' ? 'node' : k).trim() === trimmed);
   }
 
   async function loadInitialState() {
@@ -282,7 +310,15 @@
         timerState.lastStartedAt = Date.now();
       }
     }
-    return stored[draftKey] || null;
+    const draft = stored[draftKey] || null;
+    if (draft?.byLang && typeof draft.byLang === 'object') {
+      draftByLang = { ...draft.byLang };
+    } else if (draft?.code !== undefined) {
+      // Backwards compatibility with older single-draft format
+      const legacyKey = resolveLangKey(draft.languageId || settings.defaultLanguageId);
+      draftByLang[legacyKey] = draft.code;
+    }
+    return draft;
   }
 
   async function saveSettings(partial) {
@@ -292,10 +328,14 @@
 
   async function saveDraft() {
     if (!editorTextarea || !langSelect) return;
+    const selectedOpt = langSelect.options?.[langSelect.selectedIndex];
+    const key = currentLangKey || resolveLangKey(langSelect.value, selectedOpt?.textContent || '');
+    draftByLang[key] = editorTextarea.value;
     await chrome.storage.local.set({
       [draftKey]: {
         code: editorTextarea.value,
         languageId: langSelect.value,
+        byLang: draftByLang,
         updatedAt: Date.now()
       }
     });
@@ -559,9 +599,32 @@
       langSelect.value = String(desiredLang);
     }
 
+    const getSelectedLangLabel = () => langSelect.options?.[langSelect.selectedIndex]?.textContent || '';
+    currentLangKey = resolveLangKey(langSelect.value, getSelectedLangLabel());
+
     langSelect.addEventListener('change', async () => {
+      // Save current buffer under the previous language before switching
+      if (currentLangKey && editorTextarea) {
+        draftByLang[currentLangKey] = editorTextarea.value;
+      }
+
+      const nextLabel = getSelectedLangLabel();
+      const nextKey = resolveLangKey(langSelect.value, nextLabel);
+      currentLangKey = nextKey;
+
+      if (editorTextarea) {
+        const savedForNext = draftByLang[nextKey];
+        if (savedForNext !== undefined && (!isStarterTemplate(savedForNext) || savedForNext.trim() !== '')) {
+          editorTextarea.value = savedForNext;
+        } else {
+          editorTextarea.value = getStarterTemplate(langSelect.value, nextLabel);
+        }
+        editorTextarea.scrollTop = 0;
+        editorTextarea.scrollLeft = 0;
+        syncEditorViews();
+      }
+
       await saveSettings({ defaultLanguageId: langSelect.value });
-      updateEditorHighlight();
       await saveDraft();
     });
 
@@ -595,7 +658,11 @@
     editorTextarea.autocomplete = 'off';
     editorTextarea.setAttribute('wrap', 'off');
     editorTextarea.placeholder = 'Write your solution here...';
-    editorTextarea.value = draft?.code ?? getStarterTemplate(langSelect.value);
+    const initialSaved = draftByLang[currentLangKey];
+    editorTextarea.value =
+      initialSaved !== undefined
+        ? initialSaved
+        : getStarterTemplate(langSelect.value, getSelectedLangLabel());
 
     let draftSaveTimeout = null;
     editorTextarea.addEventListener('input', () => {
