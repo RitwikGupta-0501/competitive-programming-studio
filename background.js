@@ -957,7 +957,7 @@ function mergeAnalytics(platformsMap) {
 
   return {
     platform: 'all',
-    handle: list.map((x) => `${x.platform === 'atcoder' ? 'AC' : 'CF'}: ${x.handle}`).join(' · '),
+    handle: cf?.handle || list[0]?.handle || '—',
     userInfo: cf?.userInfo || list[0]?.userInfo || null,
     ratingHistory: cf?.ratingHistory || [],
     totalSubmissions,

@@ -182,7 +182,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadAnalytics(forceRefresh = false) {
     btnSync.disabled = true;
-    btnSync.textContent = 'Syncing...';
+    btnSync.classList.add('is-spinning');
     showBanner('');
 
     try {
@@ -208,7 +208,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderLocalOnlyStats();
     } finally {
       btnSync.disabled = false;
-      btnSync.textContent = 'Refresh';
+      btnSync.classList.remove('is-spinning');
     }
   }
 
