@@ -1314,6 +1314,11 @@
       injectFloatingOpenPill();
     }
 
+    const detectedHandle = runner.getUserHandle();
+    if (detectedHandle) {
+      chrome.runtime.sendMessage({ type: 'SET_DETECTED_HANDLE', handle: detectedHandle }).catch(() => {});
+    }
+
     fetchAndRenderProblemStats();
   })();
 })();

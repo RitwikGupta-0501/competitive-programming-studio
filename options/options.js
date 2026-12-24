@@ -37,6 +37,7 @@ const DEFAULT_SETTINGS = {
   editorActiveLine: true,
   editorCodeFolding: true,
   editorLineWrap: false,
+  cfHandle: '',
   customTemplates: {}
 };
 
@@ -50,6 +51,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elFontSize = document.getElementById('opt-font-size');
   const elTabSize = document.getElementById('opt-tab-size');
   const elLayout = document.getElementById('opt-layout');
+  const elCfHandle = document.getElementById('opt-cf-handle');
   const elPaneWidth = document.getElementById('opt-pane-width');
   const elPaneWidthVal = document.getElementById('opt-pane-width-val');
   const elDefaultLang = document.getElementById('opt-default-lang');
@@ -140,6 +142,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   elFontSize.value = String(settings.fontSize);
   elTabSize.value = String(settings.tabSize);
   elLayout.value = settings.layout;
+  elCfHandle.value = settings.cfHandle || '';
   elPaneWidth.value = String(settings.problemPaneWidth);
   elPaneWidthVal.textContent = `${settings.problemPaneWidth}%`;
   elDefaultLang.value = String(settings.defaultLanguageId);
@@ -165,6 +168,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   elTabSize.addEventListener('change', () => save({ tabSize: Number(elTabSize.value) || 4 }));
   elLayout.addEventListener('change', () => save({ layout: elLayout.value }));
+  elCfHandle.addEventListener('change', () => save({ cfHandle: elCfHandle.value.trim() }, 'Handle saved'));
   elPaneWidth.addEventListener('input', () => {
     elPaneWidthVal.textContent = `${elPaneWidth.value}%`;
   });

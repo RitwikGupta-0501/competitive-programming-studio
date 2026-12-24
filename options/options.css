@@ -154,7 +154,8 @@ h2 {
 }
 
 select,
-input[type="number"] {
+input[type="number"],
+input[type="text"] {
   background: var(--bg);
   color: var(--text-strong);
   border: 1px solid var(--border);

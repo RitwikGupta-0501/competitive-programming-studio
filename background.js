@@ -4,9 +4,11 @@ if (typeof importScripts === 'function' && !globalThis.CFStudioDB) {
 
 const DB = globalThis.CFStudioDB;
 const PROBLEM_CACHE_TS_KEY = 'cfStudioProblemStatsTs';
+const DETECTED_HANDLE_KEY = 'cfStudioDetectedHandle';
 const MIGRATION_FLAG_KEY = 'cfStudioMigratedToIDB_v1';
 const LEGACY_SETTINGS_KEY = 'cfStudioSettings';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const PROFILE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 chrome.runtime.onInstalled.addListener(() => {
   ensureMigrated().catch(() => {});
@@ -253,6 +255,51 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (type === 'SET_DETECTED_HANDLE') {
+        const handle = String(message.handle || '').trim();
+        if (handle) {
+          await chrome.storage.local.set({ [DETECTED_HANDLE_KEY]: handle });
+        }
+        sendResponse({ ok: true });
+        return;
+      }
+
+      if (type === 'GET_ACTIVE_HANDLE') {
+        const handle = await resolveActiveHandle(message.handle);
+        sendResponse({ ok: true, handle });
+        return;
+      }
+
+      if (type === 'SYNC_CF_PROFILE' || type === 'GET_CF_ANALYTICS') {
+        const handle = await resolveActiveHandle(message.handle);
+        if (!handle) {
+          sendResponse({ ok: false, error: 'No Codeforces handle found. Log in to Codeforces or set your handle in Settings.' });
+          return;
+        }
+        const analytics = await getOrSyncCfAnalytics(handle, type === 'SYNC_CF_PROFILE' || Boolean(message.forceRefresh));
+        sendResponse({ ok: true, analytics });
+        return;
+      }
+
+      if (type === 'GET_PROBLEM_USER_STATUS') {
+        const handle = await resolveActiveHandle(message.handle);
+        const key = DB.makeProblemKey('codeforces', message.problemId);
+        if (!handle) {
+          sendResponse({ ok: true, status: 'unknown' });
+          return;
+        }
+        const cached = await DB.get('ratings', `codeforces:${handle.toLowerCase()}`);
+        const solvedSet = new Set(cached?.analytics?.solvedProblemIds || []);
+        const attemptedSet = new Set(cached?.analytics?.attemptedProblemIds || []);
+        const status = solvedSet.has(key)
+          ? 'solved'
+          : attemptedSet.has(key)
+            ? 'attempted'
+            : 'unsolved';
+        sendResponse({ ok: true, status });
+        return;
+      }
+
       sendResponse({ ok: false, error: 'Unknown message type' });
     } catch (err) {
       sendResponse({ ok: false, error: err?.message || String(err) });
@@ -347,4 +394,262 @@ async function fetchLatestSubmission(handle, contestId, index) {
   });
 
   return match || json.result[0] || null;
+}
+
+async function resolveActiveHandle(explicitHandle) {
+  const direct = String(explicitHandle || '').trim();
+  if (direct) return direct;
+
+  // Prefer manual override in chrome.storage.sync (or local fallback)
+  try {
+    const syncRes = await chrome.storage.sync.get([LEGACY_SETTINGS_KEY]);
+    const override = String(syncRes[LEGACY_SETTINGS_KEY]?.cfHandle || '').trim();
+    if (override) return override;
+  } catch {
+    // ignore
+  }
+
+  const localRes = await chrome.storage.local.get([LEGACY_SETTINGS_KEY, DETECTED_HANDLE_KEY]);
+  const localOverride = String(localRes[LEGACY_SETTINGS_KEY]?.cfHandle || '').trim();
+  if (localOverride) return localOverride;
+
+  return String(localRes[DETECTED_HANDLE_KEY] || '').trim() || null;
+}
+
+function toLocalDateKey(unixSeconds) {
+  const d = new Date(unixSeconds * 1000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function computeStreaks(dailyActivity) {
+  const days = Object.keys(dailyActivity).sort();
+  if (days.length === 0) return { currentStreak: 0, longestStreak: 0 };
+
+  let longest = 1;
+  let run = 1;
+  for (let i = 1; i < days.length; i++) {
+    const prev = new Date(`${days[i - 1]}T00:00:00`).getTime();
+    const curr = new Date(`${days[i]}T00:00:00`).getTime();
+    const diffDays = Math.round((curr - prev) / 86400000);
+    if (diffDays === 1) {
+      run += 1;
+      if (run > longest) longest = run;
+    } else if (diffDays > 1) {
+      run = 1;
+    }
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayKey = toLocalDateKey(Math.floor(today.getTime() / 1000));
+  const yesterdayKey = toLocalDateKey(Math.floor((today.getTime() - 86400000) / 1000));
+
+  let current = 0;
+  let cursor = dailyActivity[todayKey]
+    ? new Date(today.getTime())
+    : dailyActivity[yesterdayKey]
+      ? new Date(today.getTime() - 86400000)
+      : null;
+
+  while (cursor) {
+    const k = toLocalDateKey(Math.floor(cursor.getTime() / 1000));
+    if (dailyActivity[k]) {
+      current += 1;
+      cursor = new Date(cursor.getTime() - 86400000);
+    } else {
+      break;
+    }
+  }
+
+  return { currentStreak: current, longestStreak: longest };
+}
+
+function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) {
+  const solvedSet = new Set();
+  const seenSet = new Set();
+  const solvedMeta = new Map();
+  const verdicts = {};
+  const languages = {};
+  const solvedByRating = {};
+  const solvedByTag = {};
+  const attemptsByTag = {};
+  const dailySolvedSets = {};
+  const contestTimeBuckets = {};
+
+  for (const sub of submissions) {
+    const p = sub.problem || {};
+    if (!p.contestId || !p.index) continue;
+    const rawId = `${p.contestId}${String(p.index).toUpperCase()}`;
+    const key = DB.makeProblemKey('codeforces', rawId);
+    const verdict = sub.verdict || 'TESTING';
+
+    seenSet.add(key);
+    verdicts[verdict] = (verdicts[verdict] || 0) + 1;
+    if (sub.programmingLanguage) {
+      languages[sub.programmingLanguage] = (languages[sub.programmingLanguage] || 0) + 1;
+    }
+
+    const tags = Array.isArray(p.tags) ? p.tags : [];
+    for (const tag of tags) {
+      if (!attemptsByTag[tag]) attemptsByTag[tag] = { attempts: 0, accepted: 0 };
+      attemptsByTag[tag].attempts += 1;
+      if (verdict === 'OK') attemptsByTag[tag].accepted += 1;
+    }
+
+    if (verdict === 'OK') {
+      if (!solvedSet.has(key)) {
+        solvedSet.add(key);
+        solvedMeta.set(key, {
+          id: key,
+          problemId: rawId,
+          name: p.name || '',
+          rating: p.rating ?? null,
+          tags,
+          solvedAt: sub.creationTimeSeconds || null
+        });
+
+        const rBucket = p.rating ? String(p.rating) : 'unrated';
+        solvedByRating[rBucket] = (solvedByRating[rBucket] || 0) + 1;
+
+        for (const tag of tags) {
+          solvedByTag[tag] = (solvedByTag[tag] || 0) + 1;
+        }
+      }
+
+      if (sub.creationTimeSeconds) {
+        const dayKey = toLocalDateKey(sub.creationTimeSeconds);
+        if (!dailySolvedSets[dayKey]) dailySolvedSets[dayKey] = new Set();
+        dailySolvedSets[dayKey].add(key);
+      }
+
+      if (
+        sub.author?.participantType === 'CONTESTANT' &&
+        typeof sub.relativeTimeSeconds === 'number' &&
+        sub.relativeTimeSeconds > 0 &&
+        sub.relativeTimeSeconds < 21600 &&
+        p.rating
+      ) {
+        const rb = String(p.rating);
+        if (!contestTimeBuckets[rb]) contestTimeBuckets[rb] = [];
+        contestTimeBuckets[rb].push(sub.relativeTimeSeconds);
+      }
+    }
+  }
+
+  const dailyActivity = {};
+  for (const [day, set] of Object.entries(dailySolvedSets)) {
+    dailyActivity[day] = set.size;
+  }
+
+  const { currentStreak, longestStreak } = computeStreaks(dailyActivity);
+
+  const avgContestTimeByRating = {};
+  for (const [rb, times] of Object.entries(contestTimeBuckets)) {
+    const sum = times.reduce((a, b) => a + b, 0);
+    avgContestTimeByRating[rb] = Math.round(sum / times.length);
+  }
+
+  const attemptedProblemIds = Array.from(seenSet).filter((k) => !solvedSet.has(k));
+
+  return {
+    handle,
+    userInfo: userInfo || null,
+    ratingHistory: Array.isArray(ratingHistory) ? ratingHistory : [],
+    totalSubmissions: submissions.length,
+    solvedCount: solvedSet.size,
+    attemptedCount: attemptedProblemIds.length,
+    solvedProblemIds: Array.from(solvedSet),
+    attemptedProblemIds,
+    verdicts,
+    languages,
+    solvedByRating,
+    solvedByTag,
+    attemptsByTag,
+    dailyActivity,
+    currentStreak,
+    longestStreak,
+    avgContestTimeByRating,
+    updatedAt: Date.now()
+  };
+}
+
+async function getOrSyncCfAnalytics(handle, forceRefresh = false) {
+  const cacheId = `codeforces:${handle.toLowerCase()}`;
+  const existing = await DB.get('ratings', cacheId);
+  const isFresh = existing?.fetchedAt && Date.now() - existing.fetchedAt < PROFILE_TTL_MS;
+
+  if (existing?.analytics && isFresh && !forceRefresh) {
+    return existing.analytics;
+  }
+
+  const encoded = encodeURIComponent(handle);
+  const [infoRes, ratingRes, statusRes] = await Promise.all([
+    fetch(`https://codeforces.com/api/user.info?handles=${encoded}`),
+    fetch(`https://codeforces.com/api/user.rating?handle=${encoded}`),
+    fetch(`https://codeforces.com/api/user.status?handle=${encoded}&from=1&count=10000`)
+  ]);
+
+  if (!infoRes.ok || !statusRes.ok) {
+    if (existing?.analytics) return existing.analytics;
+    throw new Error(`Codeforces API error (info: ${infoRes.status}, status: ${statusRes.status})`);
+  }
+
+  const [infoJson, ratingJson, statusJson] = await Promise.all([
+    infoRes.json(),
+    ratingRes.ok ? ratingRes.json() : Promise.resolve({ status: 'OK', result: [] }),
+    statusRes.json()
+  ]);
+
+  if (infoJson.status !== 'OK' || !Array.isArray(infoJson.result) || infoJson.result.length === 0) {
+    throw new Error(infoJson.comment || `User "${handle}" not found on Codeforces.`);
+  }
+  if (statusJson.status !== 'OK' || !Array.isArray(statusJson.result)) {
+    throw new Error(statusJson.comment || 'Failed to load Codeforces submissions.');
+  }
+
+  const userInfo = infoJson.result[0];
+  const ratingHistory = ratingJson.status === 'OK' ? ratingJson.result : [];
+  const rawSubs = statusJson.result;
+
+  const analytics = aggregateCfAnalytics({
+    handle: userInfo.handle || handle,
+    userInfo,
+    ratingHistory,
+    submissions: rawSubs
+  });
+
+  // Persist normalized submissions (rebuildable cache)
+  const subRecords = rawSubs.slice(0, 5000).map((sub) => {
+    const p = sub.problem || {};
+    const rawId = p.contestId && p.index ? `${p.contestId}${String(p.index).toUpperCase()}` : '';
+    return {
+      id: `codeforces:${sub.id}`,
+      platform: 'codeforces',
+      problemKey: rawId ? DB.makeProblemKey('codeforces', rawId) : '',
+      contestId: p.contestId ?? null,
+      index: p.index ?? null,
+      name: p.name || '',
+      rating: p.rating ?? null,
+      tags: Array.isArray(p.tags) ? p.tags : [],
+      verdict: sub.verdict || 'TESTING',
+      language: sub.programmingLanguage || '',
+      creationTimeSeconds: sub.creationTimeSeconds || 0,
+      relativeTimeSeconds: sub.relativeTimeSeconds ?? null,
+      participantType: sub.author?.participantType || ''
+    };
+  });
+
+  await DB.bulkPut('submissions', subRecords);
+  await DB.put('ratings', {
+    id: cacheId,
+    platform: 'codeforces',
+    handle: userInfo.handle || handle,
+    analytics,
+    fetchedAt: Date.now()
+  });
+
+  return analytics;
 }
