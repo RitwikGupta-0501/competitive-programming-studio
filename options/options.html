@@ -121,6 +121,36 @@
         </div>
       </section>
 
+      <!-- Per-website UI Modes -->
+      <section class="card card-full">
+        <h2>Website UI Modes</h2>
+        <div class="two-col">
+          <label class="field">
+            <span class="label">Codeforces</span>
+            <select id="opt-mode-cf">
+              <option value="studio">Full Studio UI (Split-pane + CodeMirror)</option>
+              <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
+              <option value="off">Off (Original Codeforces UI)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">AtCoder</span>
+            <select id="opt-mode-ac">
+              <option value="studio">Full Studio UI (Split-pane + CodeMirror)</option>
+              <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
+              <option value="off">Off (Original AtCoder UI)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">CodeChef</span>
+            <select id="opt-mode-cc">
+              <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
+              <option value="off">Off (Original CodeChef UI)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
       <!-- Connected Accounts / API Tokens -->
       <section class="card card-full">
         <div class="card-head">
@@ -172,6 +202,29 @@
           <span id="ac-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
           <button type="button" id="btn-ac-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
           <button type="button" id="btn-ac-connect" class="btn btn-primary">Save &amp; Sync</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="card-head">
+          <div>
+            <h3 style="margin:0;font-size:14px;color:var(--text-strong);">CodeChef Connection</h3>
+            <p class="subtitle">
+              Reads public profile rating, stars &amp; solved count. Notes, bookmarks &amp; timers are tracked locally.
+            </p>
+          </div>
+          <span id="cc-auth-badge" class="auth-badge">Not connected</span>
+        </div>
+
+        <label class="field">
+          <span class="label">CodeChef Handle</span>
+          <input type="text" id="opt-cc-handle" placeholder="Your CodeChef username" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <div class="actions-bar">
+          <span id="cc-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
+          <button type="button" id="btn-cc-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
+          <button type="button" id="btn-cc-connect" class="btn btn-primary">Save &amp; Sync</button>
         </div>
       </section>
 

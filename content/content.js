@@ -1751,19 +1751,31 @@
 
   (async () => {
     const draft = await loadInitialState();
-    const domDetails = runner.parseDomDetails(statementEl);
-    buildUI(domDetails, draft);
-
-    if (settings.enabled) {
-      activateStudio();
-    } else {
-      injectFloatingOpenPill();
-    }
+    const siteMode = settings.siteModes?.[PLATFORM] || (settings.enabled ? 'studio' : 'off');
 
     const detectedHandle = runner.getUserHandle();
     if (detectedHandle && !isAtCoder) {
       chrome.runtime.sendMessage({ type: 'SET_DETECTED_HANDLE', handle: detectedHandle }).catch(() => {});
     }
+
+    if (siteMode === 'off' || !settings.enabled) {
+      injectFloatingOpenPill();
+      return;
+    }
+
+    if (siteMode === 'companion' && window.CFStudioCompanion?.mount) {
+      await window.CFStudioCompanion.mount({
+        platform: PLATFORM,
+        problemId: problemInfo.problemKey,
+        badge: isAtCoder ? 'AC' : 'CF',
+        theme: settings.theme || 'dark'
+      });
+      return;
+    }
+
+    const domDetails = runner.parseDomDetails(statementEl);
+    buildUI(domDetails, draft);
+    activateStudio();
 
     if (!isAtCoder) {
       fetchAndRenderProblemStats();

@@ -29,6 +29,15 @@ function formatDuration(sec) {
 function ratingColor(r, platform = 'codeforces') {
   const n = Number(r);
   if (r === null || r === undefined || Number.isNaN(n)) return '#7f848e';
+  if (platform === 'codechef') {
+    if (n < 1400) return '#9ca3af';
+    if (n < 1600) return '#2cbb5d';
+    if (n < 1800) return '#61afef';
+    if (n < 2000) return '#c678dd';
+    if (n < 2200) return '#e5c07b';
+    if (n < 2500) return '#f59e0b';
+    return '#e06c75';
+  }
   if (platform === 'atcoder') {
     if (n < 400) return '#9ca3af';
     if (n < 800) return '#a97142';
@@ -50,6 +59,9 @@ function ratingColor(r, platform = 'codeforces') {
 }
 
 function problemUrl(platform, rawId) {
+  if (platform === 'codechef') {
+    return `https://www.codechef.com/problems/${encodeURIComponent(rawId)}`;
+  }
   if (platform === 'atcoder') {
     const contest = String(rawId || '').split('_')[0];
     return `https://atcoder.jp/contests/${contest}/tasks/${rawId}`;
@@ -170,11 +182,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderAll();
     } else {
       const msg =
-        activePlatform === 'atcoder'
-          ? 'Connect your AtCoder handle in Settings to see AtCoder analytics.'
-          : activePlatform === 'codeforces'
-            ? 'Connect your Codeforces API Key & Secret in Settings to see Codeforces analytics.'
-            : 'Connect Codeforces or AtCoder in Settings to unlock analytics.';
+        activePlatform === 'codechef'
+          ? 'Connect your CodeChef handle in Settings to see CodeChef analytics.'
+          : activePlatform === 'atcoder'
+            ? 'Connect your AtCoder handle in Settings to see AtCoder analytics.'
+            : activePlatform === 'codeforces'
+              ? 'Connect your Codeforces API Key & Secret in Settings to see Codeforces analytics.'
+              : 'Connect Codeforces, AtCoder, or CodeChef in Settings to unlock analytics.';
       showBanner(msg);
       renderLocalOnlyStats();
     }
@@ -241,11 +255,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     rankEl.style.color = ratingColor(u.rating, a.platform);
 
     const defaultProfileLabel =
-      a.platform === 'atcoder'
-        ? 'AtCoder Profile'
-        : a.platform === 'all'
-          ? 'Combined Profile'
-          : 'Codeforces Profile';
+      a.platform === 'codechef'
+        ? 'CodeChef Profile'
+        : a.platform === 'atcoder'
+          ? 'AtCoder Profile'
+          : a.platform === 'all'
+            ? 'Combined Profile'
+            : 'Codeforces Profile';
     document.getElementById('profile-meta').textContent = u.organization
       ? `${u.organization}${u.country ? ` · ${u.country}` : ''}`
       : u.country || defaultProfileLabel;

@@ -4,13 +4,18 @@ if (typeof importScripts === 'function' && !globalThis.CFStudioDB) {
 if (typeof importScripts === 'function' && !globalThis.CFStudioAtCoder) {
   importScripts('providers/atcoder.js');
 }
+if (typeof importScripts === 'function' && !globalThis.CFStudioCodeChef) {
+  importScripts('providers/codechef.js');
+}
 
 const DB = globalThis.CFStudioDB;
 const AtCoder = globalThis.CFStudioAtCoder;
+const CodeChef = globalThis.CFStudioCodeChef;
 const PROBLEM_CACHE_TS_KEY = 'cfStudioProblemStatsTs';
 const DETECTED_HANDLE_KEY = 'cfStudioDetectedHandle';
 const CF_AUTH_KEY = 'cfStudioCfAuth';
 const ATCODER_HANDLE_KEY = 'cfStudioAtCoderHandle';
+const CODECHEF_HANDLE_KEY = 'cfStudioCodeChefHandle';
 const MIGRATION_FLAG_KEY = 'cfStudioMigratedToIDB_v1';
 const LEGACY_SETTINGS_KEY = 'cfStudioSettings';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -390,6 +395,58 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (type === 'GET_CODECHEF_STATUS') {
+        const stored = await chrome.storage.local.get([CODECHEF_HANDLE_KEY]);
+        sendResponse({ ok: true, handle: stored[CODECHEF_HANDLE_KEY] || null });
+        return;
+      }
+
+      if (type === 'SAVE_CODECHEF_HANDLE') {
+        const handle = String(message.handle || '').trim();
+        if (!handle) {
+          sendResponse({ ok: false, error: 'CodeChef handle is required.' });
+          return;
+        }
+        await chrome.storage.local.set({ [CODECHEF_HANDLE_KEY]: handle });
+        try {
+          const analytics = await getOrSyncCodeChefAnalytics(handle, true);
+          sendResponse({
+            ok: true,
+            handle,
+            solvedCount: analytics.solvedCount,
+            message: `Connected CodeChef (${handle}): ${analytics.solvedCount} solved.`
+          });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || 'Failed to fetch CodeChef profile.' });
+        }
+        return;
+      }
+
+      if (type === 'CLEAR_CODECHEF_HANDLE') {
+        await chrome.storage.local.remove([CODECHEF_HANDLE_KEY]);
+        sendResponse({ ok: true });
+        return;
+      }
+
+      if (type === 'SYNC_CODECHEF_PROFILE' || type === 'GET_CODECHEF_ANALYTICS') {
+        const stored = await chrome.storage.local.get([CODECHEF_HANDLE_KEY]);
+        const handle = String(stored[CODECHEF_HANDLE_KEY] || '').trim();
+        if (!handle) {
+          sendResponse({
+            ok: false,
+            needsAuth: true,
+            error: 'Connect your CodeChef handle in Settings to sync CodeChef analytics.'
+          });
+          return;
+        }
+        const analytics = await getOrSyncCodeChefAnalytics(
+          handle,
+          type === 'SYNC_CODECHEF_PROFILE' || Boolean(message.forceRefresh)
+        );
+        sendResponse({ ok: true, analytics });
+        return;
+      }
+
       if (type === 'SYNC_ATCODER_PROFILE' || type === 'GET_ATCODER_ANALYTICS') {
         const stored = await chrome.storage.local.get([ATCODER_HANDLE_KEY]);
         const handle = String(stored[ATCODER_HANDLE_KEY] || '').trim();
@@ -411,10 +468,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       if (type === 'GET_COMBINED_ANALYTICS') {
         const forceRefresh = Boolean(message.forceRefresh);
-        const stored = await chrome.storage.local.get([CF_AUTH_KEY, DETECTED_HANDLE_KEY, ATCODER_HANDLE_KEY]);
+        const stored = await chrome.storage.local.get([
+          CF_AUTH_KEY,
+          DETECTED_HANDLE_KEY,
+          ATCODER_HANDLE_KEY,
+          CODECHEF_HANDLE_KEY
+        ]);
         const cfAuth = stored[CF_AUTH_KEY];
         const cfHandle = String(stored[DETECTED_HANDLE_KEY] || '').trim();
         const acHandle = String(stored[ATCODER_HANDLE_KEY] || '').trim();
+        const ccHandle = String(stored[CODECHEF_HANDLE_KEY] || '').trim();
 
         const platforms = {};
         const errors = {};
@@ -431,6 +494,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             platforms.atcoder = await getOrSyncAtCoderAnalytics(acHandle, forceRefresh);
           } catch (err) {
             errors.atcoder = err?.message || 'AtCoder sync failed.';
+          }
+        }
+        if (ccHandle) {
+          try {
+            platforms.codechef = await getOrSyncCodeChefAnalytics(ccHandle, forceRefresh);
+          } catch (err) {
+            errors.codechef = err?.message || 'CodeChef sync failed.';
           }
         }
 
@@ -955,6 +1025,30 @@ async function getOrSyncAtCoderAnalytics(handle, forceRefresh = false) {
     fetchedAt: Date.now()
   });
 
+  return analytics;
+}
+
+async function getOrSyncCodeChefAnalytics(handle, forceRefresh = false) {
+  const cacheId = `codechef:${handle.toLowerCase()}`;
+  const existing = await DB.get('ratings', cacheId);
+  const isFresh = existing?.fetchedAt && Date.now() - existing.fetchedAt < PROFILE_TTL_MS;
+
+  if (existing?.analytics && isFresh && !forceRefresh) {
+    return existing.analytics;
+  }
+
+  if (!CodeChef?.fetchCodeChefAnalytics) {
+    throw new Error('CodeChef provider module failed to load.');
+  }
+
+  const analytics = await CodeChef.fetchCodeChefAnalytics(handle);
+  await DB.put('ratings', {
+    id: cacheId,
+    platform: 'codechef',
+    handle,
+    analytics,
+    fetchedAt: Date.now()
+  });
   return analytics;
 }
 

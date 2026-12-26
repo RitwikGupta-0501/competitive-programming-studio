@@ -37,6 +37,11 @@ const DEFAULT_SETTINGS = {
   editorActiveLine: true,
   editorCodeFolding: true,
   editorLineWrap: false,
+  siteModes: {
+    codeforces: 'studio',
+    atcoder: 'studio',
+    codechef: 'companion'
+  },
   customTemplates: {}
 };
 
@@ -61,6 +66,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elAcDisconnect = document.getElementById('btn-ac-disconnect');
   const elAcAuthBadge = document.getElementById('ac-auth-badge');
   const elAcAuthMsg = document.getElementById('ac-auth-msg');
+  const elCcHandle = document.getElementById('opt-cc-handle');
+  const elCcConnect = document.getElementById('btn-cc-connect');
+  const elCcDisconnect = document.getElementById('btn-cc-disconnect');
+  const elCcAuthBadge = document.getElementById('cc-auth-badge');
+  const elCcAuthMsg = document.getElementById('cc-auth-msg');
+  const elModeCf = document.getElementById('opt-mode-cf');
+  const elModeAc = document.getElementById('opt-mode-ac');
+  const elModeCc = document.getElementById('opt-mode-cc');
   const elPaneWidth = document.getElementById('opt-pane-width');
   const elPaneWidthVal = document.getElementById('opt-pane-width-val');
   const elDefaultLang = document.getElementById('opt-default-lang');
@@ -151,6 +164,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   elFontSize.value = String(settings.fontSize);
   elTabSize.value = String(settings.tabSize);
   elLayout.value = settings.layout;
+  const modes = settings.siteModes || DEFAULT_SETTINGS.siteModes;
+  elModeCf.value = modes.codeforces || 'studio';
+  elModeAc.value = modes.atcoder || 'studio';
+  elModeCc.value = modes.codechef || 'companion';
+
+  function saveSiteMode(site, mode) {
+    const nextModes = {
+      ...(settings.siteModes || DEFAULT_SETTINGS.siteModes),
+      [site]: mode
+    };
+    save({ siteModes: nextModes });
+  }
+  elModeCf.addEventListener('change', () => saveSiteMode('codeforces', elModeCf.value));
+  elModeAc.addEventListener('change', () => saveSiteMode('atcoder', elModeAc.value));
+  elModeCc.addEventListener('change', () => saveSiteMode('codechef', elModeCc.value));
 
   async function refreshCfAuthStatus() {
     try {
@@ -284,6 +312,57 @@ document.addEventListener('DOMContentLoaded', async () => {
     elAcAuthMsg.textContent = 'Disconnected.';
     await refreshAtCoderStatus();
     showToast('AtCoder disconnected');
+  });
+
+  async function refreshCodeChefStatus() {
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'GET_CODECHEF_STATUS' });
+      if (res?.ok && res.handle) {
+        elCcAuthBadge.textContent = `Connected (${res.handle})`;
+        elCcAuthBadge.classList.add('is-connected');
+        elCcDisconnect.hidden = false;
+        elCcHandle.value = res.handle;
+      } else {
+        elCcAuthBadge.textContent = 'Not connected';
+        elCcAuthBadge.classList.remove('is-connected');
+        elCcDisconnect.hidden = true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  await refreshCodeChefStatus();
+
+  elCcConnect.addEventListener('click', async () => {
+    const handle = elCcHandle.value.trim();
+    if (!handle) {
+      elCcAuthMsg.textContent = 'Enter your CodeChef handle.';
+      return;
+    }
+    elCcConnect.disabled = true;
+    elCcAuthMsg.textContent = 'Syncing CodeChef...';
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'SAVE_CODECHEF_HANDLE', handle });
+      if (!res?.ok) {
+        elCcAuthMsg.textContent = res?.error || 'Failed to sync CodeChef.';
+        return;
+      }
+      elCcAuthMsg.textContent = res.message || 'Connected!';
+      await refreshCodeChefStatus();
+      showToast('CodeChef connected');
+    } catch (err) {
+      elCcAuthMsg.textContent = err?.message || 'CodeChef sync failed.';
+    } finally {
+      elCcConnect.disabled = false;
+    }
+  });
+
+  elCcDisconnect.addEventListener('click', async () => {
+    await chrome.runtime.sendMessage({ type: 'CLEAR_CODECHEF_HANDLE' });
+    elCcHandle.value = '';
+    elCcAuthMsg.textContent = 'Disconnected.';
+    await refreshCodeChefStatus();
+    showToast('CodeChef disconnected');
   });
   elPaneWidth.addEventListener('input', () => {
     elPaneWidthVal.textContent = `${elPaneWidth.value}%`;

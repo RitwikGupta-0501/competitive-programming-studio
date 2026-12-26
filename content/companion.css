@@ -1,0 +1,176 @@
+#cf-studio-companion {
+  --c-bg: #21252b;
+  --c-elev: #2c313c;
+  --c-hover: #353b45;
+  --c-border: #3a404d;
+  --c-text: #abb2bf;
+  --c-strong: #e6ebf5;
+  --c-accent: #61afef;
+  --c-green: #2cbb5d;
+  --c-amber: #f5c542;
+
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 999990;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12.5px;
+}
+
+#cf-studio-companion[data-theme="light"] {
+  --c-bg: #f0f1f4;
+  --c-elev: #e6e8ee;
+  --c-hover: #dcdfe6;
+  --c-border: #d0d5dd;
+  --c-text: #383a42;
+  --c-strong: #1b1f27;
+  --c-accent: #4078f2;
+  --c-green: #16a34a;
+  --c-amber: #c18401;
+}
+
+#cf-studio-companion * {
+  box-sizing: border-box;
+}
+
+.cfs-comp-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.cfs-comp-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cfs-comp-controls[hidden] {
+  display: none;
+}
+
+.cfs-comp-badge {
+  border: none;
+  background: var(--c-elev);
+  color: var(--c-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cfs-comp-badge:hover {
+  background: var(--c-hover);
+}
+
+.cfs-comp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+.cfs-comp-btn:hover {
+  background: var(--c-hover);
+  color: var(--c-strong);
+}
+
+.cfs-comp-btn.is-active {
+  color: var(--c-accent);
+  background: rgba(97, 175, 239, 0.14);
+}
+
+.cfs-comp-btn.is-solved {
+  color: var(--c-green);
+  background: rgba(44, 187, 93, 0.14);
+}
+
+.cfs-comp-btn.is-bookmarked {
+  color: var(--c-amber);
+  background: rgba(245, 197, 66, 0.14);
+}
+
+.cfs-comp-time {
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-strong);
+  min-width: 42px;
+  text-align: center;
+}
+
+.cfs-comp-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--c-border);
+  margin: 0 3px;
+}
+
+.cfs-comp-popover {
+  width: 320px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cfs-comp-popover[hidden] {
+  display: none;
+}
+
+.cfs-comp-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-strong);
+}
+
+.cfs-comp-note-status {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.cfs-comp-note-area {
+  width: 100%;
+  min-height: 130px;
+  resize: vertical;
+  border-radius: 6px;
+  border: 1px solid var(--c-border);
+  background: var(--c-elev);
+  color: var(--c-strong);
+  padding: 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.cfs-comp-note-area:focus {
+  border-color: var(--c-accent);
+}

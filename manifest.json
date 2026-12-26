@@ -10,13 +10,15 @@
   "host_permissions": [
     "https://codeforces.com/*",
     "https://atcoder.jp/*",
-    "https://kenkoooo.com/*"
+    "https://kenkoooo.com/*",
+    "https://www.codechef.com/*"
   ],
   "background": {
     "service_worker": "background.js",
     "scripts": [
       "db.js",
       "providers/atcoder.js",
+      "providers/codechef.js",
       "background.js"
     ]
   },
@@ -44,10 +46,26 @@
         "content/atcoder-runner.js",
         "content/templates.js",
         "content/editor.bundle.js",
+        "content/companion.js",
         "content/content.js"
       ],
       "css": [
-        "content/styles.css"
+        "content/styles.css",
+        "content/companion.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.codechef.com/problems/*",
+        "https://www.codechef.com/practice/course/*",
+        "https://www.codechef.com/submit/*"
+      ],
+      "js": [
+        "content/companion.js"
+      ],
+      "css": [
+        "content/companion.css"
       ],
       "run_at": "document_idle"
     }
