@@ -261,19 +261,9 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   display: none !important;
 }
 
-.cfs-ac-logo-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 22px;
-  border-radius: 5px;
-  background: var(--surface-elev);
-  border: 1px solid var(--border);
+.cfs-atcoder-logo {
+  display: block;
   color: var(--text-strong);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
 }
 
 /* AtCoder #task-statement clean styling */

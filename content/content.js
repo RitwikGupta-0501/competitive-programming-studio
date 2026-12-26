@@ -3,6 +3,8 @@
 
   const isAtCoder = window.location.hostname.endsWith('atcoder.jp');
   const PLATFORM = isAtCoder ? 'atcoder' : 'codeforces';
+  const PLATFORM_NAME = isAtCoder ? 'AtCoder' : 'Codeforces';
+  const CUSTOM_TEST_LABEL = isAtCoder ? 'AtCoder Custom Test' : 'Codeforces Custom Invocation';
   const runner = isAtCoder ? window.CFStudioAtCoderRunner : window.CFStudioRunner;
   const templatesApi = window.CFStudioTemplates;
   const codeMirrorApi = window.CFStudioCodeMirror;
@@ -102,6 +104,29 @@
       el.setAttribute(k, String(v));
     }
     return el;
+  }
+
+  function createAtCoderLogo() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '22',
+      height: '22',
+      fill: 'none',
+      'aria-hidden': 'true',
+      class: 'cfs-atcoder-logo'
+    });
+    // Minimal geometric emblem inspired by AtCoder's crest mark
+    svg.appendChild(createSvgEl('path', {
+      d: 'M12 2.5L21 19.5H16.6L12 10.6L7.4 19.5H3L12 2.5Z',
+      fill: 'currentColor'
+    }));
+    svg.appendChild(createSvgEl('circle', {
+      cx: '12',
+      cy: '16.5',
+      r: '2.1',
+      fill: '#38bdf8'
+    }));
+    return svg;
   }
 
   function createCodeforcesLogo() {
@@ -736,10 +761,12 @@
     if (isAtCoder) {
       logoLink.href = 'https://atcoder.jp/';
       logoLink.title = 'AtCoder';
-      logoLink.appendChild(createEl('span', 'cfs-ac-logo-badge', 'AC'));
+      logoLink.setAttribute('aria-label', 'AtCoder');
+      logoLink.appendChild(createAtCoderLogo());
     } else {
       logoLink.href = 'https://codeforces.com/';
       logoLink.title = 'Codeforces';
+      logoLink.setAttribute('aria-label', 'Codeforces');
       logoLink.appendChild(createCodeforcesLogo());
     }
     topLeft.appendChild(logoLink);
@@ -954,8 +981,8 @@
 
     const restoreBtn = createEl('button', 'cfs-icon-btn');
     restoreBtn.type = 'button';
-    restoreBtn.title = 'Switch back to original Codeforces UI';
-    restoreBtn.setAttribute('aria-label', 'Switch back to original Codeforces UI');
+    restoreBtn.title = `Switch back to original ${PLATFORM_NAME} UI`;
+    restoreBtn.setAttribute('aria-label', `Switch back to original ${PLATFORM_NAME} UI`);
     restoreBtn.appendChild(createExitIcon());
     restoreBtn.addEventListener('click', async () => {
       await saveSettings({ enabled: false });
@@ -1296,7 +1323,7 @@
       const header = createEl('div', 'cfs-result-header');
       const statusText =
         result.status === 'running'
-          ? 'Running on Codeforces Custom Invocation...'
+          ? `Running on ${CUSTOM_TEST_LABEL}...`
           : result.status === 'pass'
             ? 'PASSED'
             : result.status === 'fail'
@@ -1318,7 +1345,7 @@
       }
 
       if (result.fallbackUrl) {
-        const a = createEl('a', 'cfs-inline-link', 'Open Codeforces Custom Test ↗');
+        const a = createEl('a', 'cfs-inline-link', `Open ${PLATFORM_NAME} Custom Test ↗`);
         a.href = result.fallbackUrl;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
@@ -1399,7 +1426,7 @@
         createEl(
           'p',
           'cfs-muted',
-          'Click "Submit" to send your solution directly using your logged-in Codeforces session.'
+          `Click "Submit" to send your solution directly using your logged-in ${PLATFORM_NAME} session.`
         )
       );
       return;
@@ -1420,7 +1447,7 @@
       card.appendChild(createEl('p', 'cfs-muted', lastSubmissionState.meta));
     }
     if (lastSubmissionState.url) {
-      const a = createEl('a', 'cfs-inline-link', lastSubmissionState.linkLabel || 'View on Codeforces ↗');
+      const a = createEl('a', 'cfs-inline-link', lastSubmissionState.linkLabel || `View on ${PLATFORM_NAME} ↗`);
       a.href = lastSubmissionState.url;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
@@ -1505,7 +1532,7 @@
     lastSubmissionState = {
       kind: 'running',
       title: 'SUBMITTING',
-      detail: 'Sending solution to Codeforces...'
+      detail: `Sending solution to ${PLATFORM_NAME}...`
     };
     renderBottomPanel();
 
@@ -1537,7 +1564,7 @@
       kind: 'running',
       title: 'IN QUEUE',
       detail: handle
-        ? 'Submitted! Polling Codeforces API for verdict...'
+        ? `Submitted! Polling ${PLATFORM_NAME} API for verdict...`
         : 'Submitted! Open your submissions page to view the verdict.',
       url: res.redirectUrl || `https://codeforces.com/${problemInfo.section}/${problemInfo.contestId}/my`,
       linkLabel: 'View submissions ↗'
