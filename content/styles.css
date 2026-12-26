@@ -261,6 +261,60 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   display: none !important;
 }
 
+.cfs-ac-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* AtCoder #task-statement clean styling */
+#cf-studio-root #task-statement {
+  font-family: inherit !important;
+  font-size: 14.5px !important;
+  line-height: 1.65 !important;
+  color: var(--text) !important;
+}
+
+#cf-studio-root #task-statement h3 {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  margin: 18px 0 6px !important;
+  color: var(--text-strong) !important;
+}
+
+#cf-studio-root #task-statement pre {
+  background: var(--statement-code) !important;
+  color: var(--text-strong) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px !important;
+  padding: 10px 12px !important;
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace !important;
+  font-size: 13px !important;
+  overflow-x: auto;
+}
+
+#cf-studio-root #task-statement code {
+  background: var(--statement-code);
+  color: var(--text-strong);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+#cf-studio-root #task-statement hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
 .cfs-logo-link {
   display: inline-flex;
   align-items: center;

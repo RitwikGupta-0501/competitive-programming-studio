@@ -1,7 +1,9 @@
 (() => {
   if (document.getElementById('cf-studio-root')) return;
 
-  const runner = window.CFStudioRunner;
+  const isAtCoder = window.location.hostname.endsWith('atcoder.jp');
+  const PLATFORM = isAtCoder ? 'atcoder' : 'codeforces';
+  const runner = isAtCoder ? window.CFStudioAtCoderRunner : window.CFStudioRunner;
   const templatesApi = window.CFStudioTemplates;
   const codeMirrorApi = window.CFStudioCodeMirror;
   if (!runner) return;
@@ -9,14 +11,15 @@
   const problemInfo = runner.parseProblemInfoFromUrl();
   if (!problemInfo) return;
 
-  const statementEl = document.querySelector('.problem-statement');
+  const statementEl = isAtCoder
+    ? document.querySelector('#task-statement')
+    : document.querySelector('.problem-statement');
   if (!statementEl) return;
 
   const STORAGE_SETTINGS_KEY = 'cfStudioSettings';
-  const PLATFORM = 'codeforces';
   const namespacedKey = `${PLATFORM}:${problemInfo.problemKey}`;
-  const draftKey = `cfStudioDraft:${problemInfo.problemKey}`;
-  const timerKey = `cfStudioTimer:${problemInfo.problemKey}`;
+  const draftKey = `cfStudioDraft:${namespacedKey}`;
+  const timerKey = `cfStudioTimer:${namespacedKey}`;
   const prefsStorage = chrome.storage?.sync || chrome.storage.local;
 
   async function readPrefs() {
@@ -88,7 +91,7 @@
   let ratingBadge, solvedBadge, userStatusBadge, bookmarkBtn, langSelect;
   let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
   let collapsePaneBtn, isProblemPaneCollapsed = false;
-  let prevNavBtn, nextNavBtn, randomNavBtn, streakCountEl, avatarBtn, jumpToNotesFn;
+  let prevNavBtn, nextNavBtn, streakCountEl, avatarBtn, jumpToNotesFn;
   let timerExpanded = false;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -320,20 +323,6 @@
       'aria-hidden': 'true', class: 'cfs-btn-icon'
     });
     svg.appendChild(createSvgEl('polyline', { points: dir === 'left' ? '15 18 9 12 15 6' : '9 18 15 12 9 6' }));
-    return svg;
-  }
-
-  function createShuffleIcon() {
-    const svg = createSvgEl('svg', {
-      viewBox: '0 0 24 24', width: '13', height: '13', fill: 'none',
-      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-      'aria-hidden': 'true', class: 'cfs-btn-icon'
-    });
-    svg.appendChild(createSvgEl('polyline', { points: '16 3 21 3 21 8' }));
-    svg.appendChild(createSvgEl('line', { x1: '4', y1: '20', x2: '21', y2: '3' }));
-    svg.appendChild(createSvgEl('polyline', { points: '21 16 21 21 16 21' }));
-    svg.appendChild(createSvgEl('line', { x1: '15', y1: '15', x2: '21', y2: '21' }));
-    svg.appendChild(createSvgEl('line', { x1: '4', y1: '4', x2: '9', y2: '9' }));
     return svg;
   }
 
@@ -744,16 +733,23 @@
     const topLeft = createEl('div', 'cfs-topbar-left');
 
     const logoLink = createEl('a', 'cfs-logo-link');
-    logoLink.href = 'https://codeforces.com/';
-    logoLink.title = 'Codeforces';
-    logoLink.appendChild(createCodeforcesLogo());
+    if (isAtCoder) {
+      logoLink.href = 'https://atcoder.jp/';
+      logoLink.title = 'AtCoder';
+      logoLink.appendChild(createEl('span', 'cfs-ac-logo-badge', 'AC'));
+    } else {
+      logoLink.href = 'https://codeforces.com/';
+      logoLink.title = 'Codeforces';
+      logoLink.appendChild(createCodeforcesLogo());
+    }
     topLeft.appendChild(logoLink);
 
     topLeft.appendChild(createEl('span', 'cfs-topbar-sep'));
 
     const navPill = createEl('div', 'cfs-nav-pill');
-    const listUrl =
-      problemInfo.section === 'contest'
+    const listUrl = isAtCoder
+      ? problemInfo.listUrl
+      : problemInfo.section === 'contest'
         ? `https://codeforces.com/contest/${problemInfo.contestId}`
         : problemInfo.section === 'gym'
           ? `https://codeforces.com/gym/${problemInfo.contestId}`
@@ -761,8 +757,23 @@
 
     const listLink = createEl('a', 'cfs-nav-list-btn');
     listLink.href = listUrl;
-    listLink.title = problemInfo.section === 'contest' ? 'Open contest problem list' : 'Open problemset';
-    listLink.append(createListIcon(), createEl('span', '', problemInfo.section === 'contest' ? `Contest ${problemInfo.contestId}` : 'Problem List'));
+    listLink.title = isAtCoder
+      ? 'Open contest tasks'
+      : problemInfo.section === 'contest'
+        ? 'Open contest problem list'
+        : 'Open problemset';
+    listLink.append(
+      createListIcon(),
+      createEl(
+        'span',
+        '',
+        isAtCoder
+          ? problemInfo.contestId.toUpperCase()
+          : problemInfo.section === 'contest'
+            ? `Contest ${problemInfo.contestId}`
+            : 'Problem List'
+      )
+    );
     navPill.appendChild(listLink);
 
     prevNavBtn = createEl('button', 'cfs-nav-icon-btn');
@@ -780,16 +791,6 @@
     nextNavBtn.disabled = true;
     nextNavBtn.appendChild(createChevronIcon('right'));
     navPill.appendChild(nextNavBtn);
-
-    randomNavBtn = createEl('button', 'cfs-nav-icon-btn');
-    randomNavBtn.type = 'button';
-    randomNavBtn.title = 'Random problem';
-    randomNavBtn.setAttribute('aria-label', 'Open random problem');
-    randomNavBtn.appendChild(createShuffleIcon());
-    randomNavBtn.addEventListener('click', () => {
-      window.location.href = randomNavBtn.dataset.url || 'https://codeforces.com/problemset';
-    });
-    navPill.appendChild(randomNavBtn);
 
     topLeft.appendChild(navPill);
 
@@ -965,8 +966,10 @@
     topbar.append(topLeft, topCenter, actionsGroup);
 
     // Problem title & metadata bar inside Left Pane (clean LeetCode style)
-    const rawTitle = domDetails.title.replace(/^[A-Za-z0-9]+\.\s*/, '').trim() || `Problem ${problemInfo.index}`;
-    const fullProblemTitle = `${problemInfo.problemKey}. ${rawTitle}`;
+    const rawTitle = isAtCoder
+      ? domDetails.title || problemInfo.problemKey
+      : domDetails.title.replace(/^[A-Za-z0-9]+\.\s*/, '').trim() || `Problem ${problemInfo.index}`;
+    const fullProblemTitle = isAtCoder ? rawTitle : `${problemInfo.problemKey}. ${rawTitle}`;
     root.dataset.fullTitle = fullProblemTitle;
 
     const metaHeader = createEl('div', 'cfs-problem-meta-header');
@@ -1541,7 +1544,7 @@
     };
     renderBottomPanel();
 
-    if (handle) {
+    if (handle && !isAtCoder) {
       pollVerdict(handle, 0);
     }
   }
@@ -1731,11 +1734,13 @@
     }
 
     const detectedHandle = runner.getUserHandle();
-    if (detectedHandle) {
+    if (detectedHandle && !isAtCoder) {
       chrome.runtime.sendMessage({ type: 'SET_DETECTED_HANDLE', handle: detectedHandle }).catch(() => {});
     }
 
-    fetchAndRenderProblemStats();
+    if (!isAtCoder) {
+      fetchAndRenderProblemStats();
+    }
     fetchUserProblemTracking();
   })();
 
@@ -1744,6 +1749,7 @@
       const [statusRes, noteRes, bmRes, navRes] = await Promise.all([
         chrome.runtime.sendMessage({
           type: 'GET_PROBLEM_USER_STATUS',
+          platform: PLATFORM,
           problemId: problemInfo.problemKey
         }),
         chrome.runtime.sendMessage({
@@ -1758,6 +1764,7 @@
         }),
         chrome.runtime.sendMessage({
           type: 'GET_PROBLEM_NAV',
+          platform: PLATFORM,
           contestId: problemInfo.contestId,
           index: problemInfo.index,
           section: problemInfo.section
@@ -1772,9 +1779,6 @@
         if (nextNavBtn && navRes.nextUrl) {
           nextNavBtn.disabled = false;
           nextNavBtn.addEventListener('click', () => { window.location.href = navRes.nextUrl; });
-        }
-        if (randomNavBtn && navRes.randomUrl) {
-          randomNavBtn.dataset.url = navRes.randomUrl;
         }
       }
 

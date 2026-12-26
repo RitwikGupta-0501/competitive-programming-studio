@@ -471,13 +471,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       if (type === 'GET_PROBLEM_USER_STATUS') {
-        const handle = await resolveActiveHandle(message.handle);
-        const key = DB.makeProblemKey('codeforces', message.problemId);
+        const platform = message.platform === 'atcoder' ? 'atcoder' : 'codeforces';
+        const key = DB.makeProblemKey(platform, message.problemId);
+        let handle = null;
+        if (platform === 'atcoder') {
+          const acStored = await chrome.storage.local.get([ATCODER_HANDLE_KEY]);
+          handle = String(acStored[ATCODER_HANDLE_KEY] || '').trim() || null;
+        } else {
+          handle = await resolveActiveHandle(message.handle);
+        }
         if (!handle) {
           sendResponse({ ok: true, status: 'unknown' });
           return;
         }
-        const cached = await DB.get('ratings', `codeforces:${handle.toLowerCase()}`);
+        const cached = await DB.get('ratings', `${platform}:${handle.toLowerCase()}`);
         const solvedSet = new Set(cached?.analytics?.solvedProblemIds || []);
         const attemptedSet = new Set(cached?.analytics?.attemptedProblemIds || []);
         const status = solvedSet.has(key)
@@ -496,6 +503,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       if (type === 'GET_PROBLEM_NAV') {
+        const platform = message.platform === 'atcoder' ? 'atcoder' : 'codeforces';
+        if (platform === 'atcoder') {
+          sendResponse({ ok: true, prevUrl: null, nextUrl: null });
+          return;
+        }
         const contestId = String(message.contestId || '');
         const currentIndex = String(message.index || '').toUpperCase();
         const section = message.section === 'contest' ? 'contest' : 'problemset';
@@ -520,14 +532,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const prevUrl = pos > 0 ? makeUrl(contestId, sameContest[pos - 1].idx) : null;
         const nextUrl = pos >= 0 && pos < sameContest.length - 1 ? makeUrl(contestId, sameContest[pos + 1].idx) : null;
 
-        let randomUrl = 'https://codeforces.com/problemset';
-        if (allCf.length > 0) {
-          const pick = allCf[Math.floor(Math.random() * allCf.length)];
-          const m = String(pick.problemId || '').match(/^(\d+)([A-Za-z0-9]+)$/);
-          if (m) randomUrl = `https://codeforces.com/problemset/problem/${m[1]}/${m[2]}`;
-        }
-
-        sendResponse({ ok: true, prevUrl, nextUrl, randomUrl });
+        sendResponse({ ok: true, prevUrl, nextUrl });
         return;
       }
 
