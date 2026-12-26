@@ -88,6 +88,7 @@
   let ratingBadge, solvedBadge, userStatusBadge, bookmarkBtn, langSelect;
   let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
   let collapsePaneBtn, isProblemPaneCollapsed = false;
+  let prevNavBtn, nextNavBtn, randomNavBtn, streakCountEl, avatarBtn, jumpToNotesFn;
   let timerExpanded = false;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -295,6 +296,79 @@
     bookmarkBtn.classList.toggle('is-bookmarked', isBookmarked);
     bookmarkBtn.title = isBookmarked ? 'Remove bookmark' : 'Bookmark problem';
     bookmarkBtn.setAttribute('aria-pressed', String(isBookmarked));
+  }
+
+  function createListIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'aria-hidden': 'true', class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('line', { x1: '8', y1: '6', x2: '21', y2: '6' }));
+    svg.appendChild(createSvgEl('line', { x1: '8', y1: '12', x2: '21', y2: '12' }));
+    svg.appendChild(createSvgEl('line', { x1: '8', y1: '18', x2: '21', y2: '18' }));
+    svg.appendChild(createSvgEl('circle', { cx: '4', cy: '6', r: '1', fill: 'currentColor' }));
+    svg.appendChild(createSvgEl('circle', { cx: '4', cy: '12', r: '1', fill: 'currentColor' }));
+    svg.appendChild(createSvgEl('circle', { cx: '4', cy: '18', r: '1', fill: 'currentColor' }));
+    return svg;
+  }
+
+  function createChevronIcon(dir = 'left') {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'aria-hidden': 'true', class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('polyline', { points: dir === 'left' ? '15 18 9 12 15 6' : '9 18 15 12 9 6' }));
+    return svg;
+  }
+
+  function createShuffleIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24', width: '13', height: '13', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'aria-hidden': 'true', class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('polyline', { points: '16 3 21 3 21 8' }));
+    svg.appendChild(createSvgEl('line', { x1: '4', y1: '20', x2: '21', y2: '3' }));
+    svg.appendChild(createSvgEl('polyline', { points: '21 16 21 21 16 21' }));
+    svg.appendChild(createSvgEl('line', { x1: '15', y1: '15', x2: '21', y2: '21' }));
+    svg.appendChild(createSvgEl('line', { x1: '4', y1: '4', x2: '9', y2: '9' }));
+    return svg;
+  }
+
+  function createNoteIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'aria-hidden': 'true', class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }));
+    svg.appendChild(createSvgEl('polyline', { points: '14 2 14 8 20 8' }));
+    svg.appendChild(createSvgEl('line', { x1: '8', y1: '13', x2: '16', y2: '13' }));
+    svg.appendChild(createSvgEl('line', { x1: '8', y1: '17', x2: '12', y2: '17' }));
+    return svg;
+  }
+
+  function createFlameIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24', width: '14', height: '14', fill: '#f59e0b',
+      'aria-hidden': 'true', class: 'cfs-flame-icon'
+    });
+    svg.appendChild(createSvgEl('path', { d: 'M12 2c.5 3.5 3 5.5 4.5 7.5A6.5 6.5 0 1 1 5.5 14c0-2.5 1.5-4.8 3-6.5.2 1.8 1 2.8 1.5 3C10.5 7.5 11.2 4.8 12 2z' }));
+    return svg;
+  }
+
+  function createExitIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'aria-hidden': 'true', class: 'cfs-btn-icon'
+    });
+    svg.appendChild(createSvgEl('path', { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' }));
+    svg.appendChild(createSvgEl('polyline', { points: '16 17 21 12 16 7' }));
+    svg.appendChild(createSvgEl('line', { x1: '21', y1: '12', x2: '9', y2: '12' }));
+    return svg;
   }
 
   function createSidebarToggleIcon() {
@@ -663,10 +737,94 @@
     root.id = 'cf-studio-root';
     root.dataset.theme = settings.theme;
 
-    // --- Top bar ---
+    // --- Top bar (3-zone LeetCode-style layout) ---
     topbar = createEl('header', 'cfs-topbar');
 
-    const titleGroup = createEl('div', 'cfs-title-group');
+    // LEFT: Logo + Problem List / Prev / Next / Random nav pill
+    const topLeft = createEl('div', 'cfs-topbar-left');
+
+    const logoLink = createEl('a', 'cfs-logo-link');
+    logoLink.href = 'https://codeforces.com/';
+    logoLink.title = 'Codeforces';
+    logoLink.appendChild(createCodeforcesLogo());
+    topLeft.appendChild(logoLink);
+
+    topLeft.appendChild(createEl('span', 'cfs-topbar-sep'));
+
+    const navPill = createEl('div', 'cfs-nav-pill');
+    const listUrl =
+      problemInfo.section === 'contest'
+        ? `https://codeforces.com/contest/${problemInfo.contestId}`
+        : problemInfo.section === 'gym'
+          ? `https://codeforces.com/gym/${problemInfo.contestId}`
+          : 'https://codeforces.com/problemset';
+
+    const listLink = createEl('a', 'cfs-nav-list-btn');
+    listLink.href = listUrl;
+    listLink.title = problemInfo.section === 'contest' ? 'Open contest problem list' : 'Open problemset';
+    listLink.append(createListIcon(), createEl('span', '', problemInfo.section === 'contest' ? `Contest ${problemInfo.contestId}` : 'Problem List'));
+    navPill.appendChild(listLink);
+
+    prevNavBtn = createEl('button', 'cfs-nav-icon-btn');
+    prevNavBtn.type = 'button';
+    prevNavBtn.title = 'Previous problem';
+    prevNavBtn.setAttribute('aria-label', 'Previous problem');
+    prevNavBtn.disabled = true;
+    prevNavBtn.appendChild(createChevronIcon('left'));
+    navPill.appendChild(prevNavBtn);
+
+    nextNavBtn = createEl('button', 'cfs-nav-icon-btn');
+    nextNavBtn.type = 'button';
+    nextNavBtn.title = 'Next problem';
+    nextNavBtn.setAttribute('aria-label', 'Next problem');
+    nextNavBtn.disabled = true;
+    nextNavBtn.appendChild(createChevronIcon('right'));
+    navPill.appendChild(nextNavBtn);
+
+    randomNavBtn = createEl('button', 'cfs-nav-icon-btn');
+    randomNavBtn.type = 'button';
+    randomNavBtn.title = 'Random problem';
+    randomNavBtn.setAttribute('aria-label', 'Open random problem');
+    randomNavBtn.appendChild(createShuffleIcon());
+    randomNavBtn.addEventListener('click', () => {
+      window.location.href = randomNavBtn.dataset.url || 'https://codeforces.com/problemset';
+    });
+    navPill.appendChild(randomNavBtn);
+
+    topLeft.appendChild(navPill);
+
+    // CENTER: Run | Submit pill + Notes shortcut
+    const topCenter = createEl('div', 'cfs-topbar-center');
+
+    const btnGroup = createEl('div', 'cfs-btn-group');
+    runBtn = createEl('button', 'cfs-btn cfs-btn-run');
+    runBtn.type = 'button';
+    runBtn.title = 'Run sample tests (Ctrl+Enter)';
+    runBtn.setAttribute('aria-label', 'Run Tests');
+    setBtnLabel(runBtn, 'Run', createPlayIcon);
+    runBtn.addEventListener('click', handleRunTests);
+
+    submitBtn = createEl('button', 'cfs-btn cfs-btn-submit');
+    submitBtn.type = 'button';
+    submitBtn.title = 'Submit solution (Ctrl+Shift+Enter)';
+    setBtnLabel(submitBtn, 'Submit', createSubmitIcon);
+    submitBtn.addEventListener('click', handleSubmit);
+
+    btnGroup.append(runBtn, submitBtn);
+    topCenter.appendChild(btnGroup);
+
+    const notesShortcutBtn = createEl('button', 'cfs-icon-btn cfs-center-icon-btn');
+    notesShortcutBtn.type = 'button';
+    notesShortcutBtn.title = 'Open Notes tab';
+    notesShortcutBtn.setAttribute('aria-label', 'Open Notes tab');
+    notesShortcutBtn.appendChild(createNoteIcon());
+    notesShortcutBtn.addEventListener('click', () => {
+      if (jumpToNotesFn) jumpToNotesFn();
+    });
+    topCenter.appendChild(notesShortcutBtn);
+
+    // RIGHT: Layout, Settings, Streak, Timer, Bookmark, Theme, Avatar (Dashboard), Original UI
+    const actionsGroup = createEl('div', 'cfs-topbar-actions');
 
     collapsePaneBtn = createEl('button', 'cfs-icon-btn');
     collapsePaneBtn.type = 'button';
@@ -675,54 +833,28 @@
     collapsePaneBtn.setAttribute('aria-pressed', 'false');
     collapsePaneBtn.appendChild(createSidebarToggleIcon());
     collapsePaneBtn.addEventListener('click', toggleProblemPane);
-    titleGroup.prepend(collapsePaneBtn);
+    actionsGroup.appendChild(collapsePaneBtn);
 
-    const logoLink = createEl('a', 'cfs-logo-link');
-    logoLink.href = 'https://codeforces.com/';
-    logoLink.title = 'Codeforces';
-    logoLink.appendChild(createCodeforcesLogo());
-    titleGroup.appendChild(logoLink);
-
-    titleGroup.appendChild(createEl('span', 'cfs-topbar-sep'));
-
-    const rawTitle = domDetails.title.replace(/^[A-Za-z0-9]+\.\s*/, '').trim() || `Problem ${problemInfo.index}`;
-    const fullProblemTitle = `${problemInfo.problemKey}. ${rawTitle}`;
-    titleGroup.appendChild(createEl('span', 'cfs-problem-title', fullProblemTitle));
-    root.dataset.fullTitle = fullProblemTitle;
-
-    ratingBadge = createEl('span', `cfs-meta-pill cfs-rating-pill ${ratingClass(domDetails.domRating)}`);
-    setRatingBadge(domDetails.domRating);
-    titleGroup.appendChild(ratingBadge);
-
-    solvedBadge = createEl('span', 'cfs-meta-pill cfs-solved-pill', 'Solved By: —');
-    titleGroup.appendChild(solvedBadge);
-
-    userStatusBadge = createEl('span', 'cfs-meta-pill cfs-user-status-pill');
-    userStatusBadge.hidden = true;
-    titleGroup.appendChild(userStatusBadge);
-
-    if (domDetails.timeLimit) {
-      titleGroup.appendChild(createEl('span', 'cfs-meta-pill', domDetails.timeLimit));
-    }
-    if (domDetails.memoryLimit) {
-      titleGroup.appendChild(createEl('span', 'cfs-meta-pill', domDetails.memoryLimit));
-    }
-
-    tagsToggleBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn', settings.showTags ? 'Hide tags' : 'Tags');
-    tagsToggleBtn.type = 'button';
-    tagsToggleBtn.addEventListener('click', async () => {
-      const next = !settings.showTags;
-      await saveSettings({ showTags: next });
-      tagsContainer.hidden = !next;
-      tagsToggleBtn.textContent = next ? 'Hide tags' : 'Tags';
+    const settingsBtn = createEl('button', 'cfs-icon-btn');
+    settingsBtn.type = 'button';
+    settingsBtn.title = 'CF Studio Settings & Templates';
+    settingsBtn.setAttribute('aria-label', 'Open CF Studio Settings');
+    settingsBtn.appendChild(createGearIcon());
+    settingsBtn.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
     });
-    titleGroup.appendChild(tagsToggleBtn);
+    actionsGroup.appendChild(settingsBtn);
 
-    tagsContainer = createEl('div', 'cfs-tags-row');
-    tagsContainer.hidden = !settings.showTags;
-    renderTags(domDetails.domTags);
-
-    const actionsGroup = createEl('div', 'cfs-topbar-actions');
+    const streakPill = createEl('button', 'cfs-streak-pill');
+    streakPill.type = 'button';
+    streakPill.title = 'Current daily streak — click to open Analytics Dashboard';
+    streakPill.appendChild(createFlameIcon());
+    streakCountEl = createEl('span', 'cfs-streak-count', '0');
+    streakPill.appendChild(streakCountEl);
+    streakPill.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ type: 'OPEN_DASHBOARD' });
+    });
+    actionsGroup.appendChild(streakPill);
 
     // Expandable LeetCode-style clock timer widget
     timerWidget = createEl('div', 'cfs-timer-widget');
@@ -776,19 +908,6 @@
     timerWidget.append(timerClockBtn, timerControls);
     actionsGroup.appendChild(timerWidget);
 
-    themeToggleBtn = createEl('button', 'cfs-theme-toggle');
-    themeToggleBtn.type = 'button';
-    themeToggleBtn.setAttribute('role', 'switch');
-    themeToggleBtn.setAttribute('aria-label', 'Toggle light and dark theme');
-    themeToggleBtn.append(createSunIcon(), createMoonIcon(), createEl('span', 'cfs-toggle-thumb'));
-    themeToggleBtn.addEventListener('click', async () => {
-      const next = settings.theme === 'dark' ? 'light' : 'dark';
-      await saveSettings({ theme: next });
-      applyTheme();
-    });
-    actionsGroup.appendChild(themeToggleBtn);
-    applyTheme();
-
     bookmarkBtn = createEl('button', 'cfs-icon-btn');
     bookmarkBtn.type = 'button';
     renderBookmarkButton();
@@ -809,35 +928,85 @@
     });
     actionsGroup.appendChild(bookmarkBtn);
 
-    const dashboardBtn = createEl('button', 'cfs-icon-btn');
-    dashboardBtn.type = 'button';
-    dashboardBtn.title = 'Open Analytics Dashboard';
-    dashboardBtn.setAttribute('aria-label', 'Open Analytics Dashboard');
-    dashboardBtn.appendChild(createChartIcon());
-    dashboardBtn.addEventListener('click', () => {
+    themeToggleBtn = createEl('button', 'cfs-theme-toggle');
+    themeToggleBtn.type = 'button';
+    themeToggleBtn.setAttribute('role', 'switch');
+    themeToggleBtn.setAttribute('aria-label', 'Toggle light and dark theme');
+    themeToggleBtn.append(createSunIcon(), createMoonIcon(), createEl('span', 'cfs-toggle-thumb'));
+    themeToggleBtn.addEventListener('click', async () => {
+      const next = settings.theme === 'dark' ? 'light' : 'dark';
+      await saveSettings({ theme: next });
+      applyTheme();
+    });
+    actionsGroup.appendChild(themeToggleBtn);
+    applyTheme();
+
+    const initialHandle = runner.getUserHandle() || 'U';
+    avatarBtn = createEl('button', 'cfs-avatar-btn', initialHandle[0].toUpperCase());
+    avatarBtn.type = 'button';
+    avatarBtn.title = 'Open Analytics Dashboard';
+    avatarBtn.setAttribute('aria-label', 'Open Analytics Dashboard');
+    avatarBtn.addEventListener('click', () => {
       chrome.runtime.sendMessage({ type: 'OPEN_DASHBOARD' });
     });
-    actionsGroup.appendChild(dashboardBtn);
+    actionsGroup.appendChild(avatarBtn);
 
-    const settingsBtn = createEl('button', 'cfs-icon-btn');
-    settingsBtn.type = 'button';
-    settingsBtn.title = 'CF Studio Settings & Templates';
-    settingsBtn.setAttribute('aria-label', 'Open CF Studio Settings');
-    settingsBtn.appendChild(createGearIcon());
-    settingsBtn.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
-    });
-    actionsGroup.appendChild(settingsBtn);
-
-    const restoreBtn = createEl('button', 'cfs-ghost-btn', 'Original UI');
+    const restoreBtn = createEl('button', 'cfs-icon-btn');
     restoreBtn.type = 'button';
+    restoreBtn.title = 'Switch back to original Codeforces UI';
+    restoreBtn.setAttribute('aria-label', 'Switch back to original Codeforces UI');
+    restoreBtn.appendChild(createExitIcon());
     restoreBtn.addEventListener('click', async () => {
       await saveSettings({ enabled: false });
       deactivateStudio();
     });
     actionsGroup.appendChild(restoreBtn);
 
-    topbar.append(titleGroup, actionsGroup);
+    topbar.append(topLeft, topCenter, actionsGroup);
+
+    // Problem title & metadata bar inside Left Pane (clean LeetCode style)
+    const rawTitle = domDetails.title.replace(/^[A-Za-z0-9]+\.\s*/, '').trim() || `Problem ${problemInfo.index}`;
+    const fullProblemTitle = `${problemInfo.problemKey}. ${rawTitle}`;
+    root.dataset.fullTitle = fullProblemTitle;
+
+    const metaHeader = createEl('div', 'cfs-problem-meta-header');
+    const metaTitleRow = createEl('div', 'cfs-meta-title-row');
+    metaTitleRow.appendChild(createEl('h1', 'cfs-pane-title', fullProblemTitle));
+    userStatusBadge = createEl('span', 'cfs-meta-pill cfs-user-status-pill');
+    userStatusBadge.hidden = true;
+    metaTitleRow.appendChild(userStatusBadge);
+    metaHeader.appendChild(metaTitleRow);
+
+    const metaPillsRow = createEl('div', 'cfs-meta-pills-row');
+    ratingBadge = createEl('span', `cfs-meta-pill cfs-rating-pill ${ratingClass(domDetails.domRating)}`);
+    setRatingBadge(domDetails.domRating);
+    metaPillsRow.appendChild(ratingBadge);
+
+    solvedBadge = createEl('span', 'cfs-meta-pill cfs-solved-pill', 'Solved By: —');
+    metaPillsRow.appendChild(solvedBadge);
+
+    if (domDetails.timeLimit) {
+      metaPillsRow.appendChild(createEl('span', 'cfs-meta-pill', domDetails.timeLimit));
+    }
+    if (domDetails.memoryLimit) {
+      metaPillsRow.appendChild(createEl('span', 'cfs-meta-pill', domDetails.memoryLimit));
+    }
+
+    tagsToggleBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn', settings.showTags ? 'Hide tags' : 'Tags');
+    tagsToggleBtn.type = 'button';
+    tagsToggleBtn.addEventListener('click', async () => {
+      const next = !settings.showTags;
+      await saveSettings({ showTags: next });
+      tagsContainer.hidden = !next;
+      tagsToggleBtn.textContent = next ? 'Hide tags' : 'Tags';
+    });
+    metaPillsRow.appendChild(tagsToggleBtn);
+    metaHeader.appendChild(metaPillsRow);
+
+    tagsContainer = createEl('div', 'cfs-tags-row');
+    tagsContainer.hidden = !settings.showTags;
+    renderTags(domDetails.domTags);
+    metaHeader.appendChild(tagsContainer);
 
     // Optional banner for errors / fallbacks
     statusBanner = createEl('div', 'cfs-banner');
@@ -847,7 +1016,7 @@
     const splitPane = createEl('div', 'cfs-split-pane');
 
     splitLeft = createEl('section', 'cfs-pane-left');
-    splitLeft.appendChild(tagsContainer);
+    splitLeft.appendChild(metaHeader);
 
     divider = createEl('div', 'cfs-divider');
     divider.title = 'Drag to resize panes';
@@ -895,19 +1064,6 @@
       await saveDraft(false);
     });
 
-    const btnGroup = createEl('div', 'cfs-btn-group');
-    runBtn = createEl('button', 'cfs-btn cfs-btn-run');
-    runBtn.type = 'button';
-    runBtn.title = 'Run sample tests (Ctrl+Enter)';
-    setBtnLabel(runBtn, 'Run Tests', createPlayIcon);
-    runBtn.addEventListener('click', handleRunTests);
-
-    submitBtn = createEl('button', 'cfs-btn cfs-btn-submit');
-    submitBtn.type = 'button';
-    submitBtn.title = 'Submit solution (Ctrl+Shift+Enter)';
-    setBtnLabel(submitBtn, 'Submit', createSubmitIcon);
-    submitBtn.addEventListener('click', handleSubmit);
-
     const toolbarLeft = createEl('div', 'cfs-toolbar-left');
     toolbarLeft.appendChild(langSelect);
 
@@ -926,8 +1082,7 @@
     });
     toolbarLeft.appendChild(resetTemplateBtn);
 
-    btnGroup.append(runBtn, submitBtn);
-    editorToolbar.append(toolbarLeft, btnGroup);
+    editorToolbar.appendChild(toolbarLeft);
 
     // CodeMirror 6 editor mount
     const editorWrap = createEl('div', 'cfs-editor-wrap cfs-cm-host');
@@ -972,6 +1127,7 @@
       notesTabBtn.classList.toggle('is-active', tab === 'notes');
       renderBottomPanel();
     }
+    jumpToNotesFn = () => setBottomTab('notes');
 
     const addCaseBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn cfs-add-case-btn', '+ Custom Test');
     addCaseBtn.type = 'button';
@@ -1327,7 +1483,7 @@
 
     isRunningTests = false;
     runBtn.disabled = false;
-    setBtnLabel(runBtn, 'Run Tests', createPlayIcon);
+    setBtnLabel(runBtn, 'Run', createPlayIcon);
   }
 
   async function handleSubmit() {
@@ -1585,7 +1741,7 @@
 
   async function fetchUserProblemTracking() {
     try {
-      const [statusRes, noteRes, bmRes] = await Promise.all([
+      const [statusRes, noteRes, bmRes, navRes] = await Promise.all([
         chrome.runtime.sendMessage({
           type: 'GET_PROBLEM_USER_STATUS',
           problemId: problemInfo.problemKey
@@ -1599,8 +1755,28 @@
           type: 'DB_GET_BOOKMARK',
           platform: PLATFORM,
           problemId: problemInfo.problemKey
+        }),
+        chrome.runtime.sendMessage({
+          type: 'GET_PROBLEM_NAV',
+          contestId: problemInfo.contestId,
+          index: problemInfo.index,
+          section: problemInfo.section
         })
       ]);
+
+      if (navRes?.ok) {
+        if (prevNavBtn && navRes.prevUrl) {
+          prevNavBtn.disabled = false;
+          prevNavBtn.addEventListener('click', () => { window.location.href = navRes.prevUrl; });
+        }
+        if (nextNavBtn && navRes.nextUrl) {
+          nextNavBtn.disabled = false;
+          nextNavBtn.addEventListener('click', () => { window.location.href = navRes.nextUrl; });
+        }
+        if (randomNavBtn && navRes.randomUrl) {
+          randomNavBtn.dataset.url = navRes.randomUrl;
+        }
+      }
 
       if (bmRes?.ok && bmRes.bookmark) {
         isBookmarked = Boolean(bmRes.bookmark.bookmarked);
@@ -1609,9 +1785,18 @@
         }
         renderBookmarkButton();
       }
-      if (statusRes?.ok && statusRes.status && statusRes.status !== 'unknown') {
-        if (statusRes.status === 'solved' || userProblemStatus !== 'solved') {
-          userProblemStatus = statusRes.status;
+      if (statusRes?.ok) {
+        if (statusRes.status && statusRes.status !== 'unknown') {
+          if (statusRes.status === 'solved' || userProblemStatus !== 'solved') {
+            userProblemStatus = statusRes.status;
+          }
+        }
+        if (streakCountEl && typeof statusRes.streak === 'number') {
+          streakCountEl.textContent = String(statusRes.streak);
+        }
+        if (avatarBtn && statusRes.handle) {
+          avatarBtn.textContent = statusRes.handle[0].toUpperCase();
+          avatarBtn.title = `${statusRes.handle} — Open Analytics Dashboard`;
         }
       }
       renderUserStatusBadge();

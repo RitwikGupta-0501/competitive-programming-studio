@@ -485,7 +485,49 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           : attemptedSet.has(key)
             ? 'attempted'
             : 'unsolved';
-        sendResponse({ ok: true, status });
+        sendResponse({
+          ok: true,
+          status,
+          streak: cached?.analytics?.currentStreak ?? null,
+          handle: cached?.analytics?.handle || handle,
+          avatar: cached?.analytics?.userInfo?.titlePhoto || null
+        });
+        return;
+      }
+
+      if (type === 'GET_PROBLEM_NAV') {
+        const contestId = String(message.contestId || '');
+        const currentIndex = String(message.index || '').toUpperCase();
+        const section = message.section === 'contest' ? 'contest' : 'problemset';
+        const allCf = await DB.getAllByIndex('problems', 'platform', 'codeforces');
+
+        // Same-contest prev/next sorted by index (A, B, C, ...)
+        const sameContest = allCf
+          .filter((p) => String(p.problemId || '').startsWith(contestId) && /^\d+[A-Za-z]/.test(p.problemId))
+          .map((p) => ({
+            ...p,
+            idx: String(p.problemId).slice(contestId.length).toUpperCase()
+          }))
+          .filter((p) => p.idx.length > 0 && /^\d+$/.test(String(p.problemId).slice(0, contestId.length)))
+          .sort((a, b) => a.idx.localeCompare(b.idx));
+
+        const pos = sameContest.findIndex((p) => p.idx === currentIndex);
+        const makeUrl = (cId, idx) =>
+          section === 'contest'
+            ? `https://codeforces.com/contest/${cId}/problem/${idx}`
+            : `https://codeforces.com/problemset/problem/${cId}/${idx}`;
+
+        const prevUrl = pos > 0 ? makeUrl(contestId, sameContest[pos - 1].idx) : null;
+        const nextUrl = pos >= 0 && pos < sameContest.length - 1 ? makeUrl(contestId, sameContest[pos + 1].idx) : null;
+
+        let randomUrl = 'https://codeforces.com/problemset';
+        if (allCf.length > 0) {
+          const pick = allCf[Math.floor(Math.random() * allCf.length)];
+          const m = String(pick.problemId || '').match(/^(\d+)([A-Za-z0-9]+)$/);
+          if (m) randomUrl = `https://codeforces.com/problemset/problem/${m[1]}/${m[2]}`;
+        }
+
+        sendResponse({ ok: true, prevUrl, nextUrl, randomUrl });
         return;
       }
 
