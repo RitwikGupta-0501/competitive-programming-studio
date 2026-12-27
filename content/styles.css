@@ -422,21 +422,34 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   overflow: hidden;
 }
 
-.cfs-nav-list-btn {
+#cf-studio-root a.cfs-nav-list-btn,
+#cf-studio-root a.cfs-nav-list-btn:link,
+#cf-studio-root a.cfs-nav-list-btn:visited {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 0 10px;
-  color: var(--text-strong);
+  color: var(--text-strong) !important;
   font-size: 12.5px;
   font-weight: 500;
-  text-decoration: none;
+  text-decoration: none !important;
   border-right: 1px solid var(--border);
   white-space: nowrap;
+  cursor: pointer;
 }
 
-.cfs-nav-list-btn:hover {
+#cf-studio-root a.cfs-nav-list-btn:hover {
   background: var(--surface-hover);
+  color: var(--text-strong) !important;
+  text-decoration: none !important;
+}
+
+#cf-studio-root a.cfs-logo-link,
+#cf-studio-root a.cfs-logo-link:link,
+#cf-studio-root a.cfs-logo-link:visited {
+  color: var(--text-strong) !important;
+  text-decoration: none !important;
+  cursor: pointer;
 }
 
 .cfs-nav-icon-btn {

@@ -911,17 +911,30 @@
     // LEFT: Logo + Problem List / Prev / Next / Random nav pill
     const topLeft = createEl('div', 'cfs-topbar-left');
 
+    const homeUrl =
+      platformMeta?.homeUrl || (isAtCoder ? 'https://atcoder.jp/' : 'https://codeforces.com/');
     const logoLink = createEl('a', 'cfs-logo-link');
-    logoLink.href = platformMeta?.homeUrl || '#';
+    logoLink.href = homeUrl;
     logoLink.title = PLATFORM_NAME;
     logoLink.setAttribute('aria-label', PLATFORM_NAME);
     logoLink.appendChild(isAtCoder ? createAtCoderLogo() : createCodeforcesLogo());
+    logoLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.location.assign(homeUrl);
+    });
     topLeft.appendChild(logoLink);
 
     topLeft.appendChild(createEl('span', 'cfs-topbar-sep'));
 
     const navPill = createEl('div', 'cfs-nav-pill');
-    const listUrl = platformMeta?.listUrl(problemInfo) || '#';
+    const fallbackListUrl = isAtCoder
+      ? problemInfo.listUrl || `https://atcoder.jp/contests/${problemInfo.contestId}/tasks`
+      : problemInfo.section === 'contest'
+        ? `https://codeforces.com/contest/${problemInfo.contestId}`
+        : problemInfo.section === 'gym'
+          ? `https://codeforces.com/gym/${problemInfo.contestId}`
+          : 'https://codeforces.com/problemset';
+    const listUrl = platformMeta?.listUrl(problemInfo) || fallbackListUrl;
 
     const listLink = createEl('a', 'cfs-nav-list-btn');
     listLink.href = listUrl;
@@ -930,6 +943,10 @@
       createListIcon(),
       createEl('span', '', platformMeta?.listLabel(problemInfo) || 'Problem List')
     );
+    listLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.location.assign(listUrl);
+    });
     navPill.appendChild(listLink);
 
     prevNavBtn = createEl('button', 'cfs-nav-icon-btn');
