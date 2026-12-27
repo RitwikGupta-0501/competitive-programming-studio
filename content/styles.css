@@ -1058,6 +1058,19 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   flex: 1 1 100% !important;
 }
 
+.cfs-collapse-pane-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.cfs-expand-pane-btn {
+  display: none !important;
+}
+
+.cfs-split-pane.is-left-collapsed .cfs-expand-pane-btn {
+  display: inline-flex !important;
+}
+
 .cfs-icon-btn.is-active {
   background: var(--accent-bg);
   color: var(--accent);

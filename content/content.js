@@ -1006,27 +1006,8 @@
     });
     topCenter.appendChild(notesShortcutBtn);
 
-    // RIGHT: Layout, Settings, Streak, Timer, Bookmark, Theme, Avatar (Dashboard), Original UI
+    // RIGHT: Streak, Timer, Bookmark, Theme, Avatar (Dashboard), Original UI, Settings (last)
     const actionsGroup = createEl('div', 'cfs-topbar-actions');
-
-    collapsePaneBtn = createEl('button', 'cfs-icon-btn');
-    collapsePaneBtn.type = 'button';
-    collapsePaneBtn.title = 'Collapse problem statement (Ctrl+B)';
-    collapsePaneBtn.setAttribute('aria-label', 'Toggle problem statement pane');
-    collapsePaneBtn.setAttribute('aria-pressed', 'false');
-    collapsePaneBtn.appendChild(createSidebarToggleIcon());
-    collapsePaneBtn.addEventListener('click', toggleProblemPane);
-    actionsGroup.appendChild(collapsePaneBtn);
-
-    const settingsBtn = createEl('button', 'cfs-icon-btn');
-    settingsBtn.type = 'button';
-    settingsBtn.title = 'CF Studio Settings & Templates';
-    settingsBtn.setAttribute('aria-label', 'Open CF Studio Settings');
-    settingsBtn.appendChild(createGearIcon());
-    settingsBtn.addEventListener('click', () => {
-      chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
-    });
-    actionsGroup.appendChild(settingsBtn);
 
     const streakPill = createEl('button', 'cfs-streak-pill');
     streakPill.type = 'button';
@@ -1144,6 +1125,16 @@
     });
     actionsGroup.appendChild(restoreBtn);
 
+    const settingsBtn = createEl('button', 'cfs-icon-btn');
+    settingsBtn.type = 'button';
+    settingsBtn.title = 'CF Studio Settings & Templates';
+    settingsBtn.setAttribute('aria-label', 'Open CF Studio Settings');
+    settingsBtn.appendChild(createGearIcon());
+    settingsBtn.addEventListener('click', () => {
+      chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
+    });
+    actionsGroup.appendChild(settingsBtn);
+
     topbar.append(topLeft, topCenter, actionsGroup);
 
     // Problem title & metadata bar inside Left Pane (clean LeetCode style)
@@ -1159,6 +1150,16 @@
     userStatusBadge = createEl('span', 'cfs-meta-pill cfs-user-status-pill');
     userStatusBadge.hidden = true;
     metaTitleRow.appendChild(userStatusBadge);
+
+    collapsePaneBtn = createEl('button', 'cfs-icon-btn cfs-collapse-pane-btn');
+    collapsePaneBtn.type = 'button';
+    collapsePaneBtn.title = 'Collapse problem statement (Ctrl+B)';
+    collapsePaneBtn.setAttribute('aria-label', 'Collapse problem statement');
+    collapsePaneBtn.setAttribute('aria-pressed', 'false');
+    collapsePaneBtn.appendChild(createSidebarToggleIcon());
+    collapsePaneBtn.addEventListener('click', toggleProblemPane);
+    metaTitleRow.appendChild(collapsePaneBtn);
+
     metaHeader.appendChild(metaTitleRow);
 
     const metaPillsRow = createEl('div', 'cfs-meta-pills-row');
@@ -1249,6 +1250,15 @@
     });
 
     const toolbarLeft = createEl('div', 'cfs-toolbar-left');
+
+    const expandPaneBtn = createEl('button', 'cfs-icon-btn cfs-expand-pane-btn');
+    expandPaneBtn.type = 'button';
+    expandPaneBtn.title = 'Show problem statement (Ctrl+B)';
+    expandPaneBtn.setAttribute('aria-label', 'Show problem statement');
+    expandPaneBtn.appendChild(createSidebarToggleIcon());
+    expandPaneBtn.addEventListener('click', toggleProblemPane);
+    toolbarLeft.appendChild(expandPaneBtn);
+
     toolbarLeft.appendChild(langSelect);
 
     const resetTemplateBtn = createEl('button', 'cfs-icon-btn');
@@ -1948,6 +1958,16 @@
               problemId: problemInfo.problemKey,
               status: 'solved',
               bookmarked: isBookmarked
+            }).catch(() => {});
+            chrome.runtime.sendMessage({
+              type: 'GET_PROBLEM_USER_STATUS',
+              platform: PLATFORM,
+              problemId: problemInfo.problemKey,
+              forceRefresh: true
+            }).then((fresh) => {
+              if (fresh?.ok && streakCountEl && typeof fresh.streak === 'number') {
+                streakCountEl.textContent = String(fresh.streak);
+              }
             }).catch(() => {});
           } else if (userProblemStatus !== 'solved') {
             userProblemStatus = 'attempted';

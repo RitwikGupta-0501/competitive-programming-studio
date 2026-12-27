@@ -554,17 +554,43 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const platform = message.platform === 'atcoder' ? 'atcoder' : 'codeforces';
         const key = DB.makeProblemKey(platform, message.problemId);
         let handle = null;
+        let cached = null;
         if (platform === 'atcoder') {
           const acStored = await chrome.storage.local.get([ATCODER_HANDLE_KEY]);
           handle = String(acStored[ATCODER_HANDLE_KEY] || '').trim() || null;
+          if (handle) {
+            cached = await DB.get('ratings', `atcoder:${handle.toLowerCase()}`);
+            const stale = !cached?.fetchedAt || Date.now() - cached.fetchedAt > 2 * 60 * 1000;
+            if (stale || message.forceRefresh) {
+              try {
+                const fresh = await getOrSyncAtCoderAnalytics(handle, true);
+                cached = { analytics: fresh, fetchedAt: Date.now() };
+              } catch {
+                // fall back to cached if API fails
+              }
+            }
+          }
         } else {
           handle = await resolveActiveHandle(message.handle);
+          if (handle) {
+            const cfStored = await chrome.storage.local.get([CF_AUTH_KEY]);
+            const auth = cfStored[CF_AUTH_KEY];
+            cached = await DB.get('ratings', `codeforces:${handle.toLowerCase()}`);
+            const stale = !cached?.fetchedAt || Date.now() - cached.fetchedAt > 2 * 60 * 1000;
+            if ((stale || message.forceRefresh) && auth?.apiKey && auth?.apiSecret) {
+              try {
+                const fresh = await getOrSyncCfAnalytics(handle, auth, true);
+                cached = { analytics: fresh, fetchedAt: Date.now() };
+              } catch {
+                // fall back to cached if API fails
+              }
+            }
+          }
         }
         if (!handle) {
           sendResponse({ ok: true, status: 'unknown' });
           return;
         }
-        const cached = await DB.get('ratings', `${platform}:${handle.toLowerCase()}`);
         const solvedSet = new Set(cached?.analytics?.solvedProblemIds || []);
         const attemptedSet = new Set(cached?.analytics?.attemptedProblemIds || []);
         const status = solvedSet.has(key)
