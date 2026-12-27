@@ -122,10 +122,12 @@
     box.classList.add('cfs-spotlight-submit');
     document.body.dataset.cfsSubmitTheme = settings.theme === 'light' ? 'light' : 'dark';
     document.body.classList.add('cf-studio-submit-docked');
-    box.style.top = `${Math.round(rect.top)}px`;
-    box.style.left = `${Math.round(rect.left)}px`;
-    box.style.width = `${Math.round(rect.width)}px`;
-    box.style.maxHeight = `${Math.max(200, Math.round(rect.height))}px`;
+    box.style.setProperty('top', `${Math.round(rect.top)}px`, 'important');
+    box.style.setProperty('left', `${Math.round(rect.left)}px`, 'important');
+    box.style.setProperty('width', `${Math.round(rect.width)}px`, 'important');
+    box.style.setProperty('height', `${Math.round(rect.height)}px`, 'important');
+    box.style.setProperty('max-height', `${Math.round(rect.height)}px`, 'important');
+    box.style.setProperty('transform', 'none', 'important');
   }
 
   function openInPlaceQuickSubmit() {
@@ -134,11 +136,18 @@
     unhideRawQuickSubmitFields();
     isDockingSubmit = true;
     activeBottomTab = 'submission';
-    if (bottomPanelEl && bottomPanelEl.getBoundingClientRect().height < 320) {
-      bottomPanelEl.style.flexBasis = '340px';
+    if (bottomPanelEl && bottomPanelEl.getBoundingClientRect().height < 330) {
+      bottomPanelEl.style.flexBasis = '350px';
     }
-    renderBottomPanel();
-    requestAnimationFrame(positionDockedQuickSubmit);
+    if (jumpToSubmissionFn) {
+      jumpToSubmissionFn();
+    } else {
+      renderBottomPanel();
+    }
+    requestAnimationFrame(() => {
+      positionDockedQuickSubmit();
+      setTimeout(positionDockedQuickSubmit, 60);
+    });
     return true;
   }
 
@@ -206,7 +215,7 @@
   let ratingBadge, solvedBadge, userStatusBadge, bookmarkBtn, langSelect;
   let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
   let collapsePaneBtn, isProblemPaneCollapsed = false;
-  let prevNavBtn, nextNavBtn, streakCountEl, avatarBtn, jumpToNotesFn;
+  let prevNavBtn, nextNavBtn, streakCountEl, avatarBtn, jumpToNotesFn, jumpToSubmissionFn;
   let hDivider, bottomPanelEl, inlineTestError = null;
   let timerExpanded = false;
 
@@ -1312,6 +1321,7 @@
       }
     }
     jumpToNotesFn = () => setBottomTab('notes');
+    jumpToSubmissionFn = () => setBottomTab('submission');
 
     const addCaseBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn cfs-add-case-btn', '+ Custom Test');
     addCaseBtn.type = 'button';
