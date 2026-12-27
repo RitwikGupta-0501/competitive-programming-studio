@@ -195,9 +195,9 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
 .cfs-spotlight-submit form {
   display: flex !important;
   flex-wrap: wrap !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 12px 16px !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 10px 16px !important;
   margin: 0 !important;
 }
 
@@ -208,15 +208,16 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
 .cfs-spotlight-submit .cf-turnstile,
 .cfs-spotlight-submit [class*="turnstile"] {
   flex: 0 0 auto !important;
-  margin: 2px 0 !important;
+  margin: 0 !important;
   display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
 }
 
 .cfs-spotlight-submit input[type="submit"],
 .cfs-spotlight-submit .submit {
   flex: 0 0 auto !important;
+  align-self: flex-start !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -224,7 +225,7 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
   min-width: 124px !important;
   height: 38px !important;
   line-height: 38px !important;
-  margin: 2px 0 !important;
+  margin: 0 0 0 auto !important;
   padding: 0 22px !important;
   box-sizing: border-box !important;
   background: #2cbb5d !important;
