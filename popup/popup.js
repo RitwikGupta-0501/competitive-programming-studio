@@ -17,6 +17,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnOpenSettings = document.getElementById('btn-open-settings');
   const btnRefreshCache = document.getElementById('btn-refresh-cache');
   const statusMsg = document.getElementById('status-msg');
+  const subtitleEl = document.getElementById('popup-subtitle');
+
+  // Dynamically reflect the currently open tab's platform
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const detected = window.CFStudioPlatforms?.detectPlatformFromUrl(tab?.url || '');
+    if (detected && subtitleEl) {
+      subtitleEl.textContent = `Zero-server ${detected.name} UI`;
+    }
+  } catch {
+    // keep default multi-platform subtitle
+  }
 
   btnOpenDashboard.addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'OPEN_DASHBOARD' });

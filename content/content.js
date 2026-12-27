@@ -1,10 +1,14 @@
 (() => {
   if (document.getElementById('cf-studio-root')) return;
 
-  const isAtCoder = window.location.hostname.endsWith('atcoder.jp');
-  const PLATFORM = isAtCoder ? 'atcoder' : 'codeforces';
-  const PLATFORM_NAME = isAtCoder ? 'AtCoder' : 'Codeforces';
-  const CUSTOM_TEST_LABEL = isAtCoder ? 'AtCoder Custom Test' : 'Codeforces Custom Invocation';
+  const platformsApi = window.CFStudioPlatforms;
+  const detectedPlatform = platformsApi?.detectPlatformFromHostname(window.location.hostname);
+  const PLATFORM = detectedPlatform?.id || (window.location.hostname.endsWith('atcoder.jp') ? 'atcoder' : 'codeforces');
+  const platformMeta = platformsApi?.getPlatform(PLATFORM) || null;
+  const isAtCoder = PLATFORM === 'atcoder';
+  const PLATFORM_NAME = platformMeta?.name || (isAtCoder ? 'AtCoder' : 'Codeforces');
+  const PLATFORM_SHORT = platformMeta?.shortCode || (isAtCoder ? 'AC' : 'CF');
+  const CUSTOM_TEST_LABEL = platformMeta?.customTestLabel || `${PLATFORM_NAME} Custom Test`;
   const runner = isAtCoder ? window.CFStudioAtCoderRunner : window.CFStudioRunner;
   const templatesApi = window.CFStudioTemplates;
   const codeMirrorApi = window.CFStudioCodeMirror;
@@ -758,48 +762,23 @@
     const topLeft = createEl('div', 'cfs-topbar-left');
 
     const logoLink = createEl('a', 'cfs-logo-link');
-    if (isAtCoder) {
-      logoLink.href = 'https://atcoder.jp/';
-      logoLink.title = 'AtCoder';
-      logoLink.setAttribute('aria-label', 'AtCoder');
-      logoLink.appendChild(createAtCoderLogo());
-    } else {
-      logoLink.href = 'https://codeforces.com/';
-      logoLink.title = 'Codeforces';
-      logoLink.setAttribute('aria-label', 'Codeforces');
-      logoLink.appendChild(createCodeforcesLogo());
-    }
+    logoLink.href = platformMeta?.homeUrl || '#';
+    logoLink.title = PLATFORM_NAME;
+    logoLink.setAttribute('aria-label', PLATFORM_NAME);
+    logoLink.appendChild(isAtCoder ? createAtCoderLogo() : createCodeforcesLogo());
     topLeft.appendChild(logoLink);
 
     topLeft.appendChild(createEl('span', 'cfs-topbar-sep'));
 
     const navPill = createEl('div', 'cfs-nav-pill');
-    const listUrl = isAtCoder
-      ? problemInfo.listUrl
-      : problemInfo.section === 'contest'
-        ? `https://codeforces.com/contest/${problemInfo.contestId}`
-        : problemInfo.section === 'gym'
-          ? `https://codeforces.com/gym/${problemInfo.contestId}`
-          : 'https://codeforces.com/problemset';
+    const listUrl = platformMeta?.listUrl(problemInfo) || '#';
 
     const listLink = createEl('a', 'cfs-nav-list-btn');
     listLink.href = listUrl;
-    listLink.title = isAtCoder
-      ? 'Open contest tasks'
-      : problemInfo.section === 'contest'
-        ? 'Open contest problem list'
-        : 'Open problemset';
+    listLink.title = platformMeta?.listTitle(problemInfo) || 'Open problem list';
     listLink.append(
       createListIcon(),
-      createEl(
-        'span',
-        '',
-        isAtCoder
-          ? problemInfo.contestId.toUpperCase()
-          : problemInfo.section === 'contest'
-            ? `Contest ${problemInfo.contestId}`
-            : 'Problem List'
-      )
+      createEl('span', '', platformMeta?.listLabel(problemInfo) || 'Problem List')
     );
     navPill.appendChild(listLink);
 
@@ -1566,7 +1545,7 @@
       detail: handle
         ? `Submitted! Polling ${PLATFORM_NAME} API for verdict...`
         : 'Submitted! Open your submissions page to view the verdict.',
-      url: res.redirectUrl || `https://codeforces.com/${problemInfo.section}/${problemInfo.contestId}/my`,
+      url: res.redirectUrl || platformMeta?.submissionFallbackUrl(problemInfo) || '#',
       linkLabel: 'View submissions ↗'
     };
     renderBottomPanel();
@@ -1611,7 +1590,7 @@
               ? `Running... (passed ${passed} tests)`
               : `Passed tests: ${passed}`,
           meta: `${timeMs} ms · ${memKb} KB`,
-          url: `https://codeforces.com/contest/${sub.contestId}/submission/${sub.id}`,
+          url: platformMeta?.submissionUrl(sub) || '#',
           linkLabel: `Submission #${sub.id} ↗`
         };
 
@@ -1767,7 +1746,7 @@
       await window.CFStudioCompanion.mount({
         platform: PLATFORM,
         problemId: problemInfo.problemKey,
-        badge: isAtCoder ? 'AC' : 'CF',
+        badge: PLATFORM_SHORT,
         theme: settings.theme || 'dark'
       });
       return;

@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "CF Studio — Better Codeforces UI",
+  "name": "CF Studio — Competitive Programming UI",
   "version": "0.1.0",
-  "description": "Side-by-side editor, timer, problem details, Run Tests via Codeforces Custom Invocation, and direct Submit — zero local server required.",
+  "description": "Clean split-pane editor, timer, notes, Run/Submit, Companion Bar, and unified analytics for Codeforces, AtCoder, and CodeChef — zero local server required.",
   "permissions": [
     "storage",
-    "unlimitedStorage"
+    "unlimitedStorage",
+    "tabs"
   ],
   "host_permissions": [
     "https://codeforces.com/*",
@@ -42,6 +43,7 @@
         "https://atcoder.jp/contests/*/tasks/*"
       ],
       "js": [
+        "shared/platforms.js",
         "content/cf-runner.js",
         "content/atcoder-runner.js",
         "content/templates.js",
@@ -62,6 +64,7 @@
         "https://www.codechef.com/submit/*"
       ],
       "js": [
+        "shared/platforms.js",
         "content/companion.js"
       ],
       "css": [

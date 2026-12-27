@@ -29,13 +29,15 @@
   }
 
   function detectCodeChefProblem() {
+    const plat = window.CFStudioPlatforms?.getPlatform('codechef');
+    const badge = plat?.shortCode || 'CC';
     const path = window.location.pathname;
     let m = path.match(/^\/problems\/([A-Za-z0-9_]+)/);
-    if (m) return { platform: 'codechef', problemId: m[1].toUpperCase(), badge: 'CC' };
+    if (m) return { platform: 'codechef', problemId: m[1].toUpperCase(), badge };
     m = path.match(/^\/submit\/([A-Za-z0-9_]+)/);
-    if (m) return { platform: 'codechef', problemId: m[1].toUpperCase(), badge: 'CC' };
+    if (m) return { platform: 'codechef', problemId: m[1].toUpperCase(), badge };
     m = path.match(/^\/practice\/course\/[^/]+\/[^/]+\/problems\/([A-Za-z0-9_]+)/);
-    if (m) return { platform: 'codechef', problemId: m[1].toUpperCase(), badge: 'CC' };
+    if (m) return { platform: 'codechef', problemId: m[1].toUpperCase(), badge };
     return null;
   }
 

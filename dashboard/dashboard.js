@@ -1,6 +1,7 @@
 const STORAGE_SETTINGS_KEY = 'cfStudioSettings';
 const prefsStorage = chrome.storage?.sync || chrome.storage.local;
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const platformsApi = window.CFStudioPlatforms;
 
 function svgEl(tag, attrs = {}) {
   const el = document.createElementNS(SVG_NS, tag);
@@ -27,48 +28,11 @@ function formatDuration(sec) {
 }
 
 function ratingColor(r, platform = 'codeforces') {
-  const n = Number(r);
-  if (r === null || r === undefined || Number.isNaN(n)) return '#7f848e';
-  if (platform === 'codechef') {
-    if (n < 1400) return '#9ca3af';
-    if (n < 1600) return '#2cbb5d';
-    if (n < 1800) return '#61afef';
-    if (n < 2000) return '#c678dd';
-    if (n < 2200) return '#e5c07b';
-    if (n < 2500) return '#f59e0b';
-    return '#e06c75';
-  }
-  if (platform === 'atcoder') {
-    if (n < 400) return '#9ca3af';
-    if (n < 800) return '#a97142';
-    if (n < 1200) return '#2cbb5d';
-    if (n < 1600) return '#06b6d4';
-    if (n < 2000) return '#61afef';
-    if (n < 2400) return '#e5c07b';
-    if (n < 2800) return '#f59e0b';
-    return '#e06c75';
-  }
-  if (!n) return '#7f848e';
-  if (n < 1200) return '#9ca3af';
-  if (n < 1400) return '#2cbb5d';
-  if (n < 1600) return '#06b6d4';
-  if (n < 1900) return '#61afef';
-  if (n < 2100) return '#c678dd';
-  if (n < 2400) return '#e5c07b';
-  return '#e06c75';
+  return platformsApi?.getPlatform(platform).ratingColor(r) || '#7f848e';
 }
 
 function problemUrl(platform, rawId) {
-  if (platform === 'codechef') {
-    return `https://www.codechef.com/problems/${encodeURIComponent(rawId)}`;
-  }
-  if (platform === 'atcoder') {
-    const contest = String(rawId || '').split('_')[0];
-    return `https://atcoder.jp/contests/${contest}/tasks/${rawId}`;
-  }
-  const m = String(rawId || '').match(/^(\d+)([A-Za-z0-9]+)$/);
-  if (!m) return 'https://codeforces.com/problemset';
-  return `https://codeforces.com/problemset/problem/${m[1]}/${m[2]}`;
+  return platformsApi?.getPlatform(platform).problemUrl(rawId) || '#';
 }
 
 function showBanner(text) {
@@ -181,14 +145,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       );
       renderAll();
     } else {
+      const allNames = (platformsApi?.listPlatforms() || []).map((p) => p.name).join(', ');
       const msg =
-        activePlatform === 'codechef'
-          ? 'Connect your CodeChef handle in Settings to see CodeChef analytics.'
-          : activePlatform === 'atcoder'
-            ? 'Connect your AtCoder handle in Settings to see AtCoder analytics.'
-            : activePlatform === 'codeforces'
-              ? 'Connect your Codeforces API Key & Secret in Settings to see Codeforces analytics.'
-              : 'Connect Codeforces, AtCoder, or CodeChef in Settings to unlock analytics.';
+        activePlatform === 'all'
+          ? `Connect ${allNames || 'a platform'} in Settings to unlock analytics.`
+          : platformsApi?.getPlatform(activePlatform)?.connectPrompt ||
+            'Connect this platform in Settings to unlock analytics.';
       showBanner(msg);
       renderLocalOnlyStats();
     }
@@ -237,7 +199,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!a) return;
 
     const u = a.userInfo || {};
+    const activeMeta = a.platform && a.platform !== 'all' ? platformsApi?.getPlatform(a.platform) : null;
     const avatar = document.getElementById('profile-avatar');
+    avatar.alt = activeMeta?.avatarAlt || 'Profile avatar';
     if (u.titlePhoto) {
       avatar.src = u.titlePhoto;
       avatar.hidden = false;
@@ -250,18 +214,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     handleEl.style.color = ratingColor(u.rating, a.platform);
 
     const rankEl = document.getElementById('profile-rank');
-    const cleanRank = u.rank && u.rank !== 'AtCoder' ? u.rank : 'Unrated';
+    const cleanRank = u.rank && u.rank !== activeMeta?.name ? u.rank : 'Unrated';
     rankEl.textContent = cleanRank;
     rankEl.style.color = ratingColor(u.rating, a.platform);
 
-    const defaultProfileLabel =
-      a.platform === 'codechef'
-        ? 'CodeChef Profile'
-        : a.platform === 'atcoder'
-          ? 'AtCoder Profile'
-          : a.platform === 'all'
-            ? 'Combined Profile'
-            : 'Codeforces Profile';
+    const defaultProfileLabel = activeMeta?.profileLabel || 'Combined Profile';
     document.getElementById('profile-meta').textContent = u.organization
       ? `${u.organization}${u.country ? ` · ${u.country}` : ''}`
       : u.country || defaultProfileLabel;
@@ -762,7 +719,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const tagParam = ratingRange ? `${item.tag},${ratingRange}` : item.tag;
       const link = el('a', 'rec-link', 'Practice ↗');
-      link.href = `https://codeforces.com/problemset?tags=${encodeURIComponent(tagParam)}&order=BY_SOLVED_DESC`;
+      const recPlatform = currentAnalytics?.platform && currentAnalytics.platform !== 'all'
+        ? currentAnalytics.platform
+        : 'codeforces';
+      link.href = platformsApi?.getPlatform(recPlatform).practiceTagUrl(tagParam) || '#';
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
 
