@@ -99,6 +99,42 @@
   let isQuickSubmitMounted = false;
   let problemSubmissions = [];
   let hiddenCfRows = [];
+  let submitOverlayBar = null;
+
+  function openInPlaceQuickSubmit() {
+    if (!quickSubmitForm) return false;
+    syncQuickSubmitForm();
+    // Do NOT reparent the form — keep it in its exact native DOM location so Turnstile never reloads!
+    unhideRawQuickSubmitFields();
+    const box = quickSubmitForm.closest('.sidebox') || quickSubmitForm;
+    box.classList.add('cfs-spotlight-submit');
+    document.body.classList.add('cf-studio-submit-open');
+
+    if (!submitOverlayBar) {
+      submitOverlayBar = createEl('div', 'cfs-submit-spotlight-bar');
+      const label = createEl('span', 'cfs-submit-spotlight-text', `Code attached (${getFileNameForLang(currentLangKey)}). Complete verification and click Submit.`);
+      const backBtn = createEl('button', 'cfs-ghost-btn', '← Back to Editor');
+      backBtn.type = 'button';
+      backBtn.addEventListener('click', closeInPlaceQuickSubmit);
+      submitOverlayBar.append(label, backBtn);
+      document.body.appendChild(submitOverlayBar);
+    } else {
+      const txt = submitOverlayBar.querySelector('.cfs-submit-spotlight-text');
+      if (txt) {
+        txt.textContent = `Code attached (${getFileNameForLang(currentLangKey)}). Complete verification and click Submit.`;
+      }
+      submitOverlayBar.hidden = false;
+    }
+    return true;
+  }
+
+  function closeInPlaceQuickSubmit() {
+    document.body.classList.remove('cf-studio-submit-open');
+    document.querySelectorAll('.cfs-spotlight-submit').forEach((el) => {
+      el.classList.remove('cfs-spotlight-submit');
+    });
+    if (submitOverlayBar) submitOverlayBar.hidden = true;
+  }
 
   function hideRawQuickSubmitFields() {
     if (!quickSubmitForm) return;
@@ -1576,58 +1612,6 @@
   }
 
   function renderSubmissionTab() {
-    if (isQuickSubmitMounted && !isAtCoder && quickSubmitForm) {
-      const hasTurnstile = Boolean(
-        quickSubmitForm.querySelector('.cf-turnstile, [class*="turnstile"], iframe, [data-sitekey]')
-      );
-      if (hasTurnstile) {
-        const fileName = getFileNameForLang(currentLangKey);
-        const box = createEl('div', 'cfs-turnstile-box');
-        box.appendChild(
-          createEl(
-            'p',
-            'cfs-muted',
-            `Ready to submit ${fileName}. Complete verification below, then click Confirm & Submit.`
-          )
-        );
-        box.appendChild(quickSubmitForm);
-
-        const confirmBtn = createEl('button', 'cfs-confirm-submit-btn', 'Confirm & Submit');
-        confirmBtn.type = 'button';
-        confirmBtn.addEventListener('click', () => {
-          syncQuickSubmitForm();
-          const nativeSubmit = quickSubmitForm.querySelector('input[type="submit"], button[type="submit"]');
-          if (typeof quickSubmitForm.requestSubmit === 'function') {
-            try {
-              quickSubmitForm.requestSubmit(nativeSubmit || undefined);
-              return;
-            } catch {
-              // fallback below
-            }
-          }
-          if (nativeSubmit) {
-            nativeSubmit.click();
-          } else {
-            quickSubmitForm.submit();
-          }
-        });
-        box.appendChild(confirmBtn);
-        bottomBody.appendChild(box);
-      } else {
-        // Don't render an empty dark box if the sidebar form has no Turnstile widget on this page
-        restoreQuickSubmitForm();
-        navigator.clipboard?.writeText(getEditorValue()).catch(() => {});
-        const nativeUrl = `${platformMeta?.homeUrl || 'https://codeforces.com/'}${problemInfo.submitUrl.replace(/^\//, '')}`;
-        lastSubmissionState = {
-          kind: 'running',
-          title: 'VERIFICATION REQUIRED',
-          detail: `No Turnstile widget was found inside this page's Quick Submit form. Your code has been copied to the clipboard — open the native ${PLATFORM_NAME} Submit page to verify and submit.`,
-          url: nativeUrl,
-          linkLabel: `Open ${PLATFORM_NAME} Submit Page ↗`
-        };
-      }
-    }
-
     if (lastSubmissionState) {
       const card = createEl('div', 'cfs-sub-card');
       card.appendChild(
@@ -1771,22 +1755,14 @@
       return;
     }
 
-    // On Codeforces, keep the sidebar's redundant language/file rows hidden,
-    // attach our editor code as a real File, and show only the visible Turnstile widget
-    // + a clean Confirm & Submit button inside the Submission tab.
+    // On Codeforces, spotlight the REAL, UNMOVED Quick Submit form in place
+    // so Codeforces' native Turnstile widget stays live and never gets detached.
     if (!isAtCoder) {
-      if (quickSubmitForm) {
-        syncQuickSubmitForm();
-        if (bottomPanelEl && bottomPanelEl.getBoundingClientRect().height < 260) {
-          bottomPanelEl.style.flexBasis = '270px';
-        }
-        activeBottomTab = 'submission';
-        lastSubmissionState = null;
-        renderBottomPanel();
+      navigator.clipboard?.writeText(rawCode).catch(() => {});
+      if (quickSubmitForm && openInPlaceQuickSubmit()) {
         return;
       }
 
-      navigator.clipboard?.writeText(rawCode).catch(() => {});
       activeBottomTab = 'submission';
       lastSubmissionState = {
         kind: 'running',
@@ -1981,6 +1957,7 @@
     if (statementTitleEl && originalStatementTitle) {
       statementTitleEl.textContent = originalStatementTitle;
     }
+    closeInPlaceQuickSubmit();
     restoreQuickSubmitForm();
     if (originalParent) {
       if (originalNextSibling) {
@@ -2007,9 +1984,13 @@
     document.body.appendChild(pill);
   }
 
-  // Keyboard shortcuts: Ctrl/Cmd+Enter (Run), Ctrl/Cmd+Shift+Enter (Submit), Ctrl/Cmd+B (Toggle problem pane)
+  // Keyboard shortcuts: Ctrl/Cmd+Enter (Run), Ctrl/Cmd+Shift+Enter (Submit), Ctrl/Cmd+B (Toggle problem pane), Esc (close submit spotlight)
   window.addEventListener('keydown', (e) => {
     if (!isStudioActive) return;
+    if (e.key === 'Escape' && document.body.classList.contains('cf-studio-submit-open')) {
+      closeInPlaceQuickSubmit();
+      return;
+    }
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
 

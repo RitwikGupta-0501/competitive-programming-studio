@@ -4,8 +4,78 @@ body.cf-studio-active {
   overflow: hidden !important;
 }
 
-body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
+/* Keep the native page mounted (NOT display:none) so Codeforces Turnstile stays alive in place */
+body.cf-studio-active:not(.cf-studio-submit-open) > *:not(#cf-studio-root):not(script):not(style) {
+  visibility: hidden !important;
+}
+
+body.cf-studio-submit-open #cf-studio-root {
   display: none !important;
+}
+
+body.cf-studio-submit-open {
+  background: #21252b !important;
+}
+
+body.cf-studio-submit-open > *:not(.cfs-submit-spotlight-bar):not(script):not(style) {
+  visibility: visible !important;
+}
+
+.cfs-spotlight-submit {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  z-index: 999995 !important;
+  min-width: 340px !important;
+  max-width: 460px !important;
+  width: 92vw !important;
+  padding: 16px !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55) !important;
+  border: 1px solid #3a404d !important;
+}
+
+.cfs-submit-spotlight-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: #21252b;
+  color: #e6ebf5;
+  border-bottom: 1px solid #3a404d;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+}
+
+.cfs-submit-spotlight-bar[hidden] {
+  display: none;
+}
+
+.cfs-submit-spotlight-text {
+  font-weight: 500;
+}
+
+.cfs-submit-spotlight-bar .cfs-ghost-btn {
+  background: #2c313c;
+  color: #e6ebf5;
+  border: 1px solid #3a404d;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cfs-submit-spotlight-bar .cfs-ghost-btn:hover {
+  background: #353b45;
 }
 
 #cf-studio-root {
