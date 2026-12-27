@@ -205,6 +205,40 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
   flex: 0 0 100% !important;
 }
 
+.cfs-spotlight-submit .cfs-submit-action-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 12px 16px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  text-align: left !important;
+}
+
+.cfs-spotlight-submit .cfs-submit-action-row > table,
+.cfs-spotlight-submit .cfs-submit-action-row > .table-form {
+  flex: 0 0 100% !important;
+}
+
+.cfs-spotlight-submit .cfs-turnstile-cell {
+  flex: 0 0 auto !important;
+  align-self: flex-start !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: auto !important;
+  overflow: visible !important;
+}
+
+.cfs-spotlight-submit .cfs-submit-btn-cell {
+  flex: 0 0 auto !important;
+  align-self: flex-start !important;
+  margin: 0 0 0 auto !important;
+  padding: 0 !important;
+  width: auto !important;
+  text-align: right !important;
+}
+
 .cfs-spotlight-submit .cf-turnstile,
 .cfs-spotlight-submit [class*="turnstile"] {
   flex: 0 0 auto !important;
@@ -212,6 +246,8 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
   display: inline-flex !important;
   align-items: flex-start !important;
   justify-content: flex-start !important;
+  overflow: visible !important;
+  vertical-align: top !important;
 }
 
 .cfs-spotlight-submit input[type="submit"],
@@ -236,7 +272,7 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
   font-weight: 600 !important;
   text-align: center !important;
   cursor: pointer !important;
-  vertical-align: middle !important;
+  vertical-align: top !important;
 }
 
 .cfs-spotlight-submit input[type="submit"]:hover,

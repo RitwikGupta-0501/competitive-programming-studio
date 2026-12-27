@@ -163,6 +163,45 @@
     box.style.setProperty('height', `${Math.round(rect.height)}px`, 'important');
     box.style.setProperty('max-height', `${Math.round(rect.height)}px`, 'important');
     box.style.setProperty('transform', 'none', 'important');
+    markQuickSubmitActionRow();
+  }
+
+  function markQuickSubmitActionRow() {
+    if (!quickSubmitForm) return;
+    quickSubmitForm
+      .querySelectorAll('.cfs-submit-action-row, .cfs-submit-btn-cell, .cfs-turnstile-cell')
+      .forEach((el) => {
+        el.classList.remove('cfs-submit-action-row', 'cfs-submit-btn-cell', 'cfs-turnstile-cell');
+      });
+
+    const submitEl = quickSubmitForm.querySelector('input[type="submit"], button[type="submit"], .submit');
+    const turnstileEl = quickSubmitForm.querySelector(
+      '.cf-turnstile, [class*="turnstile"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], [data-sitekey]'
+    );
+    if (!submitEl || !turnstileEl) return;
+
+    // Walk up from turnstileEl to find the lowest common ancestor with submitEl (without moving any DOM node)
+    let row = turnstileEl.parentElement;
+    while (row && row !== quickSubmitForm && !row.contains(submitEl)) {
+      row = row.parentElement;
+    }
+    if (!row) row = quickSubmitForm;
+
+    row.classList.add('cfs-submit-action-row');
+
+    // Mark the direct children of `row` that hold Turnstile and Submit
+    let tCell = turnstileEl;
+    while (tCell.parentElement && tCell.parentElement !== row) {
+      tCell = tCell.parentElement;
+    }
+    let sCell = submitEl;
+    while (sCell.parentElement && sCell.parentElement !== row) {
+      sCell = sCell.parentElement;
+    }
+    if (tCell && tCell !== sCell) {
+      tCell.classList.add('cfs-turnstile-cell');
+      sCell.classList.add('cfs-submit-btn-cell');
+    }
   }
 
   function openInPlaceQuickSubmit() {
