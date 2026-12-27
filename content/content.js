@@ -71,8 +71,43 @@
   let settings = { ...DEFAULT_SETTINGS };
   let samples = runner.parseSampleTests(statementEl);
   let testResults = {};
-  let timerState = { elapsedSec: 0, running: false, lastStartedAt: null };
+  let timerState = { elapsedSec: 0, running: false, lastStartedAt: null, pausedForSubmit: false };
   let timerIntervalId = null;
+
+  function pauseTimerForSubmit() {
+    if (!timerState.running) return;
+    if (timerState.lastStartedAt) {
+      timerState.elapsedSec += Math.floor((Date.now() - timerState.lastStartedAt) / 1000);
+    }
+    timerState.running = false;
+    timerState.lastStartedAt = null;
+    timerState.pausedForSubmit = true;
+    stopTimerTicker();
+    renderTimer();
+    saveTimer().catch(() => {});
+  }
+
+  function resumeTimerIfPausedForSubmit() {
+    if (!timerState.pausedForSubmit || userProblemStatus === 'solved') return;
+    timerState.pausedForSubmit = false;
+    timerState.running = true;
+    timerState.lastStartedAt = Date.now();
+    startTimerTicker();
+    renderTimer();
+    saveTimer().catch(() => {});
+  }
+
+  function commitTimerOnAccepted() {
+    if (timerState.running && timerState.lastStartedAt) {
+      timerState.elapsedSec += Math.floor((Date.now() - timerState.lastStartedAt) / 1000);
+    }
+    timerState.running = false;
+    timerState.lastStartedAt = null;
+    timerState.pausedForSubmit = false;
+    stopTimerTicker();
+    renderTimer();
+    saveTimer().catch(() => {});
+  }
   let draftByLang = {};
   let dirtyByLang = {};
   let currentLangKey = null;
@@ -164,6 +199,7 @@
     });
     if (submitOverlayBar) submitOverlayBar.hidden = true;
     if (submitBackdrop) submitBackdrop.hidden = true;
+    resumeTimerIfPausedForSubmit();
   }
 
   window.addEventListener('resize', () => {
@@ -738,6 +774,11 @@
       timerState = { ...timerState, ...timer };
       if (timerState.running && timerState.lastStartedAt) {
         timerState.elapsedSec += Math.floor((Date.now() - timerState.lastStartedAt) / 1000);
+        timerState.lastStartedAt = Date.now();
+      } else if (timerState.pausedForSubmit && userProblemStatus !== 'solved') {
+        // User returned to the problem page after a non-AC submit — keep ticking seamlessly
+        timerState.pausedForSubmit = false;
+        timerState.running = true;
         timerState.lastStartedAt = Date.now();
       }
     }
@@ -1324,6 +1365,7 @@
       notesTabBtn.classList.toggle('is-active', tab === 'notes');
       if (tab !== 'submission' && isDockingSubmit) {
         document.body.classList.remove('cf-studio-submit-docked');
+        resumeTimerIfPausedForSubmit();
       }
       renderBottomPanel();
       if (tab === 'submission' && isDockingSubmit) {
@@ -1833,6 +1875,9 @@
       return;
     }
 
+    // Auto-pause timer while submitting; commit on Accepted, resume if back on problem
+    pauseTimerForSubmit();
+
     // On Codeforces, spotlight the REAL, UNMOVED Quick Submit form in place
     // so Codeforces' native Turnstile widget stays live and never gets detached.
     if (!isAtCoder) {
@@ -1952,6 +1997,7 @@
           if (verdict === 'OK') {
             userProblemStatus = 'solved';
             renderUserStatusBadge();
+            commitTimerOnAccepted();
             chrome.runtime.sendMessage({
               type: 'DB_SET_BOOKMARK',
               platform: PLATFORM,
@@ -1972,6 +2018,7 @@
           } else if (userProblemStatus !== 'solved') {
             userProblemStatus = 'attempted';
             renderUserStatusBadge();
+            resumeTimerIfPausedForSubmit();
           }
           return;
         }

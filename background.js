@@ -175,6 +175,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           elapsedSec: Number(message.timer?.elapsedSec) || 0,
           running: Boolean(message.timer?.running),
           lastStartedAt: message.timer?.lastStartedAt || null,
+          pausedForSubmit: Boolean(message.timer?.pausedForSubmit),
           updatedAt: Date.now()
         };
         await DB.put('timeSpent', record);
