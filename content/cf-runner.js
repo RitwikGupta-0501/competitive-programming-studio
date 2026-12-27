@@ -164,13 +164,15 @@
       .trimEnd();
   }
 
-  function isCloudflareOrLoginPage(html, finalUrl = '') {
+  function isCloudflareOrLoginPage(html, finalUrl = '', status = 200) {
     if (finalUrl.includes('/enter')) {
       return { blocked: true, reason: 'Please log in to Codeforces first.' };
     }
-    if (
-      /cf-browser-verification|challenges\.cloudflare\.com|Just a moment\.\.\./i.test(html)
-    ) {
+    const isChallengePage =
+      /<title>\s*Just a moment\.\.\.\s*<\/title>/i.test(html) ||
+      /id=["'](?:cf-)?challenge-(?:running|form|stage)["']/i.test(html) ||
+      ((status === 403 || status === 503) && /cloudflare/i.test(html));
+    if (isChallengePage) {
       return {
         blocked: true,
         reason: 'Codeforces requested a browser check. Open the native page to complete it.'
@@ -216,7 +218,7 @@
       credentials: 'include'
     });
     const getHtml = await getRes.text();
-    const checkGet = isCloudflareOrLoginPage(getHtml, getRes.url);
+    const checkGet = isCloudflareOrLoginPage(getHtml, getRes.url, getRes.status);
     if (checkGet.blocked) {
       return { ok: false, fallbackUrl: customTestUrl, error: checkGet.reason };
     }
@@ -273,7 +275,7 @@
       body: fd
     });
     const postHtml = await postRes.text();
-    const checkPost = isCloudflareOrLoginPage(postHtml, postRes.url);
+    const checkPost = isCloudflareOrLoginPage(postHtml, postRes.url, postRes.status);
     if (checkPost.blocked) {
       return { ok: false, fallbackUrl: customTestUrl, error: checkPost.reason };
     }
@@ -332,7 +334,7 @@
         credentials: 'include'
       });
       const getHtml = await getRes.text();
-      const checkGet = isCloudflareOrLoginPage(getHtml, getRes.url);
+      const checkGet = isCloudflareOrLoginPage(getHtml, getRes.url, getRes.status);
       if (checkGet.blocked) {
         return { ok: false, fallbackUrl, error: checkGet.reason };
       }
@@ -380,7 +382,7 @@
       body: fd
     });
     const postHtml = await postRes.text();
-    const checkPost = isCloudflareOrLoginPage(postHtml, postRes.url);
+    const checkPost = isCloudflareOrLoginPage(postHtml, postRes.url, postRes.status);
     if (checkPost.blocked) {
       return { ok: false, fallbackUrl, error: checkPost.reason };
     }
