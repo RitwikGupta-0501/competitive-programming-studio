@@ -101,55 +101,65 @@
   let hiddenCfRows = [];
   let submitOverlayBar = null;
   let submitBackdrop = null;
+  let isDockingSubmit = false;
+  let dockedSlotEl = null;
+
+  function positionDockedQuickSubmit() {
+    if (!isDockingSubmit || !quickSubmitForm || !dockedSlotEl || activeBottomTab !== 'submission') {
+      document.body.classList.remove('cf-studio-submit-docked');
+      document.querySelectorAll('.cfs-spotlight-submit').forEach((el) => {
+        el.classList.remove('cfs-spotlight-submit');
+        el.style.top = '';
+        el.style.left = '';
+        el.style.width = '';
+        el.style.height = '';
+      });
+      return;
+    }
+
+    const rect = dockedSlotEl.getBoundingClientRect();
+    const box = quickSubmitForm.closest('.sidebox') || quickSubmitForm;
+    box.classList.add('cfs-spotlight-submit');
+    document.body.dataset.cfsSubmitTheme = settings.theme === 'light' ? 'light' : 'dark';
+    document.body.classList.add('cf-studio-submit-docked');
+    box.style.top = `${Math.round(rect.top)}px`;
+    box.style.left = `${Math.round(rect.left)}px`;
+    box.style.width = `${Math.round(rect.width)}px`;
+    box.style.maxHeight = `${Math.max(200, Math.round(rect.height))}px`;
+  }
 
   function openInPlaceQuickSubmit() {
     if (!quickSubmitForm) return false;
     syncQuickSubmitForm();
-    // Do NOT reparent the form — keep it in its exact native DOM location so Turnstile never reloads!
     unhideRawQuickSubmitFields();
-    const box = quickSubmitForm.closest('.sidebox') || quickSubmitForm;
-    box.classList.add('cfs-spotlight-submit');
-    document.body.dataset.cfsSubmitTheme = settings.theme === 'light' ? 'light' : 'dark';
-    document.body.classList.add('cf-studio-submit-open');
-
-    if (!submitBackdrop) {
-      submitBackdrop = createEl('div', 'cfs-submit-backdrop');
-      submitBackdrop.addEventListener('click', closeInPlaceQuickSubmit);
-      document.body.appendChild(submitBackdrop);
+    isDockingSubmit = true;
+    activeBottomTab = 'submission';
+    if (bottomPanelEl && bottomPanelEl.getBoundingClientRect().height < 320) {
+      bottomPanelEl.style.flexBasis = '340px';
     }
-    submitBackdrop.hidden = false;
-
-    const fileName = getFileNameForLang(currentLangKey);
-    if (!submitOverlayBar) {
-      submitOverlayBar = createEl('div', 'cfs-submit-spotlight-bar');
-      const left = createEl('div', 'cfs-submit-bar-left');
-      left.appendChild(createCodeforcesLogo());
-      left.appendChild(createEl('span', 'cfs-submit-spotlight-title', `Submit ${problemInfo.problemKey}`));
-      left.appendChild(createEl('span', 'cfs-submit-file-badge', fileName));
-
-      const backBtn = createEl('button', 'cfs-ghost-btn', '← Back to Editor');
-      backBtn.type = 'button';
-      backBtn.addEventListener('click', closeInPlaceQuickSubmit);
-      submitOverlayBar.append(left, backBtn);
-      document.body.appendChild(submitOverlayBar);
-    } else {
-      const title = submitOverlayBar.querySelector('.cfs-submit-spotlight-title');
-      if (title) title.textContent = `Submit ${problemInfo.problemKey}`;
-      const badge = submitOverlayBar.querySelector('.cfs-submit-file-badge');
-      if (badge) badge.textContent = fileName;
-      submitOverlayBar.hidden = false;
-    }
+    renderBottomPanel();
+    requestAnimationFrame(positionDockedQuickSubmit);
     return true;
   }
 
   function closeInPlaceQuickSubmit() {
-    document.body.classList.remove('cf-studio-submit-open');
+    isDockingSubmit = false;
+    document.body.classList.remove('cf-studio-submit-open', 'cf-studio-submit-docked');
     document.querySelectorAll('.cfs-spotlight-submit').forEach((el) => {
       el.classList.remove('cfs-spotlight-submit');
+      el.style.top = '';
+      el.style.left = '';
+      el.style.width = '';
+      el.style.height = '';
+      el.style.maxHeight = '';
     });
     if (submitOverlayBar) submitOverlayBar.hidden = true;
     if (submitBackdrop) submitBackdrop.hidden = true;
   }
+
+  window.addEventListener('resize', () => {
+    if (isDockingSubmit) positionDockedQuickSubmit();
+  });
 
   function hideRawQuickSubmitFields() {
     if (!quickSubmitForm) return;
@@ -1276,7 +1286,13 @@
       testsTabBtn.classList.toggle('is-active', tab === 'tests');
       subTabBtn.classList.toggle('is-active', tab === 'submission');
       notesTabBtn.classList.toggle('is-active', tab === 'notes');
+      if (tab !== 'submission' && isDockingSubmit) {
+        document.body.classList.remove('cf-studio-submit-docked');
+      }
       renderBottomPanel();
+      if (tab === 'submission' && isDockingSubmit) {
+        requestAnimationFrame(positionDockedQuickSubmit);
+      }
     }
     jumpToNotesFn = () => setBottomTab('notes');
 
@@ -1345,6 +1361,7 @@
       const maxHeight = Math.max(160, Math.floor(rect.height * 0.72));
       const clamped = Math.min(maxHeight, Math.max(110, Math.round(rawHeight)));
       bottomPanel.style.flexBasis = `${clamped}px`;
+      if (isDockingSubmit) positionDockedQuickSubmit();
     });
 
     window.addEventListener('mouseup', () => {
@@ -1375,6 +1392,7 @@
       const clamped = Math.min(72, Math.max(28, pct));
       splitLeft.style.flexBasis = `${clamped}%`;
       splitRight.style.flexBasis = `${100 - clamped}%`;
+      if (isDockingSubmit) positionDockedQuickSubmit();
     });
 
     window.addEventListener('mouseup', () => {
@@ -1627,6 +1645,14 @@
   }
 
   function renderSubmissionTab() {
+    if (isDockingSubmit && !isAtCoder && quickSubmitForm) {
+      dockedSlotEl = createEl('div', 'cfs-submit-slot');
+      bottomBody.appendChild(dockedSlotEl);
+      requestAnimationFrame(positionDockedQuickSubmit);
+    } else {
+      dockedSlotEl = null;
+    }
+
     if (lastSubmissionState) {
       const card = createEl('div', 'cfs-sub-card');
       card.appendChild(
@@ -1820,9 +1846,8 @@
         title: 'SUBMIT FAILED',
         detail: res.error,
         url: res.fallbackUrl,
-        linkLabel: 'Open native Submit page ↗'
+        linkLabel: `Open native Submit page ↗`
       };
-      showBanner(res.error, 'error', res.fallbackUrl, 'Open Submit page');
       renderBottomPanel();
       return;
     }
