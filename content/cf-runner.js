@@ -210,113 +210,119 @@
   }
 
   async function runCustomTest({ sourceCode, input, programTypeId }) {
-    const customTestUrl = 'https://codeforces.com/customtest';
+    const customTestUrl = 'https://codeforces.com/problemset/customtest';
+    const dataUrl = 'https://codeforces.com/data/customtest';
 
-    // 1. Fetch fresh /customtest form to get current CSRF token & hidden fields
-    const getRes = await fetch(customTestUrl, {
-      method: 'GET',
-      credentials: 'include'
-    });
-    const getHtml = await getRes.text();
-    const checkGet = isCloudflareOrLoginPage(getHtml, getRes.url, getRes.status);
-    if (checkGet.blocked) {
-      return { ok: false, fallbackUrl: customTestUrl, error: checkGet.reason };
+    let csrfToken = getCsrfToken(document);
+    if (!csrfToken) {
+      const getRes = await fetch(customTestUrl, { method: 'GET', credentials: 'include' });
+      const getHtml = await getRes.text();
+      const checkGet = isCloudflareOrLoginPage(getHtml, getRes.url, getRes.status);
+      if (checkGet.blocked) {
+        return { ok: false, fallbackUrl: customTestUrl, error: checkGet.reason };
+      }
+      const doc = new DOMParser().parseFromString(getHtml, 'text/html');
+      csrfToken = getCsrfToken(doc);
     }
 
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(getHtml, 'text/html');
-    const form =
-      doc.querySelector('form.customtest-form') ||
-      Array.from(doc.querySelectorAll('form')).find(
-        (f) => f.querySelector('select[name="programTypeId"]') || f.querySelector('textarea[name="input"]')
-      );
-
-    if (!form) {
-      return {
-        ok: false,
-        fallbackUrl: customTestUrl,
-        error: 'Could not locate Custom Invocation form. Are you logged in?'
-      };
-    }
-
-    const csrfToken = getCsrfToken(doc) || getCsrfToken(document);
     if (!csrfToken) {
       return {
         ok: false,
         fallbackUrl: customTestUrl,
-        error: 'Missing CSRF token. Please refresh or log in to Codeforces.'
+        error: 'Missing CSRF token. Please log in to Codeforces and refresh.'
       };
     }
 
-    // 2. Build FormData matching the exact fields on /customtest
+    // Step 1: Submit to POST https://codeforces.com/data/customtest
     const fd = new FormData();
-    const hidden = collectHiddenFields(form);
-    for (const [k, v] of Object.entries(hidden)) {
-      fd.set(k, v);
-    }
     fd.set('csrf_token', csrfToken);
-    if (!fd.has('action')) {
-      fd.set('action', 'submit');
-    }
-    fd.set('programTypeId', String(programTypeId));
     fd.set('source', sourceCode);
+    fd.set('tabSize', '4');
+    fd.set('programTypeId', String(programTypeId));
     fd.set('input', input);
-    if (!fd.has('tabSize')) {
-      fd.set('tabSize', '4');
-    }
+    fd.set('output', '');
+    fd.set('communityCode', '');
+    fd.set('action', 'submitSourceCode');
+    fd.set('sourceCode', sourceCode);
     mergeLiveFormTokens(fd);
 
-    const actionAttr = form.getAttribute('action') || '/customtest';
-    const postUrl = appendCsrfQuery(actionAttr, csrfToken);
-
-    const postRes = await fetch(postUrl, {
+    const submitRes = await fetch(dataUrl, {
       method: 'POST',
       credentials: 'include',
       body: fd
     });
-    const postHtml = await postRes.text();
-    const checkPost = isCloudflareOrLoginPage(postHtml, postRes.url, postRes.status);
-    if (checkPost.blocked) {
-      return { ok: false, fallbackUrl: customTestUrl, error: checkPost.reason };
+
+    const submitText = await submitRes.text();
+    const checkSubmit = isCloudflareOrLoginPage(submitText, submitRes.url, submitRes.status);
+    if (checkSubmit.blocked) {
+      return { ok: false, fallbackUrl: customTestUrl, error: checkSubmit.reason };
     }
 
-    // 3. Parse output / error / verdict from response HTML
-    const resDoc = parser.parseFromString(postHtml, 'text/html');
-    const outputEl =
-      resDoc.querySelector('textarea[name="output"]') ||
-      resDoc.querySelector('#output') ||
-      resDoc.querySelector('pre.output');
-    const errorEl =
-      resDoc.querySelector('.customtest-error') ||
-      resDoc.querySelector('.error.for__source') ||
-      resDoc.querySelector('.error.for__programTypeId') ||
-      resDoc.querySelector('.shiftUp.error');
-
-    const verdictEl = resDoc.querySelector('.customtest-verdict, .verdict-accepted, .verdict-rejected');
-    const output = outputEl ? ('value' in outputEl ? outputEl.value : outputEl.textContent) : '';
-    const errorMsg = errorEl ? errorEl.textContent.trim() : '';
-
-    if (errorMsg && !output) {
+    let submitJson = null;
+    try {
+      submitJson = JSON.parse(submitText);
+    } catch {
       return {
         ok: false,
         fallbackUrl: customTestUrl,
-        error: errorMsg,
-        verdict: verdictEl ? verdictEl.textContent.trim() : 'Error'
+        error: `Unexpected response from /data/customtest (HTTP ${submitRes.status}).`
       };
     }
 
-    if (!outputEl) {
+    const submitId = submitJson?.customTestSubmitId;
+    if (!submitId) {
       return {
         ok: false,
         fallbackUrl: customTestUrl,
-        error: 'Custom Invocation did not return an output block. You can run it directly on the Custom Test page.'
+        error: submitJson?.error || 'Codeforces did not return a customTestSubmitId.'
       };
+    }
+
+    // Step 2: Poll POST https://codeforces.com/data/customtest (action=getVerdict)
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 700));
+      const pollBody = new URLSearchParams({
+        communityCode: '',
+        action: 'getVerdict',
+        customTestSubmitId: String(submitId),
+        csrf_token: csrfToken
+      });
+
+      const pollRes = await fetch(dataUrl, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: pollBody.toString()
+      });
+
+      if (!pollRes.ok) continue;
+      const pollJson = await pollRes.json().catch(() => null);
+      if (!pollJson) continue;
+
+      const verdict = pollJson.verdict;
+      if (verdict && verdict !== 'RUNNING' && verdict !== 'WAITING') {
+        const output = normalizeOutput(pollJson.output || '');
+        const stat = pollJson.stat ? `${verdict} · ${pollJson.stat}` : verdict;
+        if (verdict !== 'OK') {
+          return {
+            ok: false,
+            fallbackUrl: customTestUrl,
+            error: output || `Verdict: ${stat}`,
+            verdict: stat
+          };
+        }
+        return {
+          ok: true,
+          output,
+          verdict: stat
+        };
+      }
     }
 
     return {
-      ok: true,
-      output: normalizeOutput(output),
-      verdict: verdictEl ? verdictEl.textContent.trim() : 'Executed'
+      ok: false,
+      fallbackUrl: customTestUrl,
+      error: 'Custom Test timed out while waiting for Codeforces.'
     };
   }
 
