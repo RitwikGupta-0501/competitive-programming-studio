@@ -206,12 +206,13 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
 }
 
 .cfs-avatar-btn {
-  width: 26px;
-  height: 26px;
+  position: relative;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 1px solid var(--border);
-  background: #6d4c41;
-  color: #fff;
+  background: var(--surface-elev);
+  color: var(--text-muted);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -219,10 +220,42 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   align-items: center;
   justify-content: center;
   padding: 0;
+  transition: border-color 0.15s ease, filter 0.15s ease;
+}
+
+.cfs-avatar-btn.is-logged-in {
+  background: #6d4c41;
+  color: #fff;
+  border-color: rgba(44, 187, 93, 0.55);
+}
+
+.cfs-avatar-btn.is-logged-out {
+  background: var(--surface-elev);
+  color: var(--text-muted);
+  border-color: var(--border);
 }
 
 .cfs-avatar-btn:hover {
   filter: brightness(1.12);
+}
+
+.cfs-avatar-status-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--surface);
+  background: #7f848e;
+}
+
+.cfs-avatar-btn.is-logged-in .cfs-avatar-status-dot {
+  background: #2cbb5d;
+}
+
+.cfs-avatar-btn.is-logged-out .cfs-avatar-status-dot {
+  background: #e06c75;
 }
 
 /* Problem meta header inside left pane */

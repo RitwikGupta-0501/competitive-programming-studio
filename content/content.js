@@ -389,6 +389,43 @@
     return svg;
   }
 
+  function createUserOutlineIcon() {
+    const svg = createSvgEl('svg', {
+      viewBox: '0 0 24 24',
+      width: '13',
+      height: '13',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true'
+    });
+    svg.appendChild(createSvgEl('path', { d: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2' }));
+    svg.appendChild(createSvgEl('circle', { cx: '12', cy: '7', r: '4' }));
+    return svg;
+  }
+
+  function renderAvatarButton(siteHandle) {
+    if (!avatarBtn) return;
+    avatarBtn.replaceChildren();
+    const isLoggedIn = Boolean(siteHandle);
+    avatarBtn.classList.toggle('is-logged-in', isLoggedIn);
+    avatarBtn.classList.toggle('is-logged-out', !isLoggedIn);
+
+    if (isLoggedIn) {
+      avatarBtn.appendChild(createEl('span', 'cfs-avatar-initial', siteHandle[0].toUpperCase()));
+      avatarBtn.title = `${siteHandle} (logged in on ${PLATFORM_NAME}) — Open Analytics Dashboard`;
+      avatarBtn.setAttribute('aria-label', `${siteHandle}, logged in on ${PLATFORM_NAME}. Open Analytics Dashboard`);
+    } else {
+      avatarBtn.appendChild(createUserOutlineIcon());
+      avatarBtn.title = `Not logged in on ${PLATFORM_NAME} — Open Analytics Dashboard`;
+      avatarBtn.setAttribute('aria-label', `Not logged in on ${PLATFORM_NAME}. Open Analytics Dashboard`);
+    }
+
+    avatarBtn.appendChild(createEl('span', 'cfs-avatar-status-dot'));
+  }
+
   function createSidebarToggleIcon() {
     const svg = createSvgEl('svg', {
       viewBox: '0 0 24 24',
@@ -948,11 +985,10 @@
     actionsGroup.appendChild(themeToggleBtn);
     applyTheme();
 
-    const initialHandle = runner.getUserHandle() || 'U';
-    avatarBtn = createEl('button', 'cfs-avatar-btn', initialHandle[0].toUpperCase());
+    const siteHandle = runner.getUserHandle();
+    avatarBtn = createEl('button', 'cfs-avatar-btn');
     avatarBtn.type = 'button';
-    avatarBtn.title = 'Open Analytics Dashboard';
-    avatarBtn.setAttribute('aria-label', 'Open Analytics Dashboard');
+    renderAvatarButton(siteHandle);
     avatarBtn.addEventListener('click', () => {
       chrome.runtime.sendMessage({ type: 'OPEN_DASHBOARD' });
     });
@@ -1816,10 +1852,8 @@
         if (streakCountEl && typeof statusRes.streak === 'number') {
           streakCountEl.textContent = String(statusRes.streak);
         }
-        if (avatarBtn && statusRes.handle) {
-          avatarBtn.textContent = statusRes.handle[0].toUpperCase();
-          avatarBtn.title = `${statusRes.handle} — Open Analytics Dashboard`;
-        }
+        // Keep the profile icon reflecting live login status on THIS website
+        renderAvatarButton(runner.getUserHandle());
       }
       renderUserStatusBadge();
 
