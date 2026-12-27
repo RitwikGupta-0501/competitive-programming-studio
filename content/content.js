@@ -942,6 +942,7 @@
     if (!root) return;
     const isLight = settings.theme === 'light';
     root.dataset.theme = isLight ? 'light' : 'dark';
+    document.body.dataset.cfsSubmitTheme = isLight ? 'light' : 'dark';
     if (themeToggleBtn) {
       themeToggleBtn.setAttribute('aria-checked', String(isLight));
       themeToggleBtn.classList.toggle('is-light', isLight);
@@ -1138,10 +1139,11 @@
     themeToggleBtn.setAttribute('role', 'switch');
     themeToggleBtn.setAttribute('aria-label', 'Toggle light and dark theme');
     themeToggleBtn.append(createSunIcon(), createMoonIcon(), createEl('span', 'cfs-toggle-thumb'));
-    themeToggleBtn.addEventListener('click', async () => {
-      const next = settings.theme === 'dark' ? 'light' : 'dark';
-      await saveSettings({ theme: next });
+    themeToggleBtn.addEventListener('click', () => {
+      const next = settings.theme === 'light' ? 'dark' : 'light';
+      settings = { ...settings, theme: next };
       applyTheme();
+      saveSettings({ theme: next }).catch(() => {});
     });
     actionsGroup.appendChild(themeToggleBtn);
     applyTheme();
