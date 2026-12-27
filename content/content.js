@@ -80,6 +80,9 @@
   let problemNoteText = '';
   let isBookmarked = false;
   let userProblemStatus = 'unknown';
+  let cachedDraft = null;
+  let isStudioBuilt = false;
+  let hasFetchedData = false;
   let originalParent = statementEl.parentElement;
   let originalNextSibling = statementEl.nextSibling;
   const statementTitleEl = statementEl.querySelector('.header .title');
@@ -1682,8 +1685,23 @@
     }
   }
 
+  function ensureStudioBuilt() {
+    if (isStudioBuilt && root) return;
+    isStudioBuilt = true;
+    const domDetails = runner.parseDomDetails(statementEl);
+    buildUI(domDetails, cachedDraft);
+    if (!hasFetchedData) {
+      hasFetchedData = true;
+      if (!isAtCoder) {
+        fetchAndRenderProblemStats();
+      }
+      fetchUserProblemTracking();
+    }
+  }
+
   function activateStudio() {
     if (isStudioActive) return;
+    ensureStudioBuilt();
     isStudioActive = true;
     document.body.classList.add('cf-studio-active');
     if (statementTitleEl && root.dataset.fullTitle) {
@@ -1693,7 +1711,6 @@
     document.body.appendChild(root);
     // Remove floating restore pill if present
     document.getElementById('cf-studio-restore-pill')?.remove();
-    // Request MathJax re-typeset if needed (already rendered inline so usually intact)
   }
 
   function deactivateStudio() {
@@ -1722,7 +1739,8 @@
     pill.id = 'cf-studio-restore-pill';
     pill.type = 'button';
     pill.addEventListener('click', async () => {
-      await saveSettings({ enabled: true });
+      const nextModes = { ...(settings.siteModes || DEFAULT_SETTINGS.siteModes), [PLATFORM]: 'studio' };
+      await saveSettings({ enabled: true, siteModes: nextModes });
       activateStudio();
       startTimerTicker();
     });
@@ -1765,7 +1783,7 @@
   });
 
   (async () => {
-    const draft = await loadInitialState();
+    cachedDraft = await loadInitialState();
     const siteMode = settings.siteModes?.[PLATFORM] || (settings.enabled ? 'studio' : 'off');
 
     const detectedHandle = runner.getUserHandle();
@@ -1788,14 +1806,7 @@
       return;
     }
 
-    const domDetails = runner.parseDomDetails(statementEl);
-    buildUI(domDetails, draft);
     activateStudio();
-
-    if (!isAtCoder) {
-      fetchAndRenderProblemStats();
-    }
-    fetchUserProblemTracking();
   })();
 
   async function fetchUserProblemTracking() {
