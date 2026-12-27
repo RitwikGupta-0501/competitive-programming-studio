@@ -1577,51 +1577,55 @@
 
   function renderSubmissionTab() {
     if (isQuickSubmitMounted && !isAtCoder && quickSubmitForm) {
-      const fileName = getFileNameForLang(currentLangKey);
-      const box = createEl('div', 'cfs-turnstile-box');
-      box.appendChild(
-        createEl(
-          'p',
-          'cfs-muted',
-          `Ready to submit ${fileName}. Complete verification below, then click Confirm & Submit.`
-        )
-      );
-      box.appendChild(quickSubmitForm);
-
       const hasTurnstile = Boolean(
         quickSubmitForm.querySelector('.cf-turnstile, [class*="turnstile"], iframe, [data-sitekey]')
       );
-      if (!hasTurnstile) {
-        const nativeUrl = `${platformMeta?.homeUrl || 'https://codeforces.com/'}${problemInfo.submitUrl.replace(/^\//, '')}`;
-        const note = createEl('p', 'cfs-muted', 'No verification widget detected inside the Quick Submit form on this page.');
-        const link = createEl('a', 'cfs-inline-link', `Open ${PLATFORM_NAME} Submit Page ↗`);
-        link.href = nativeUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        box.append(note, link);
-      }
+      if (hasTurnstile) {
+        const fileName = getFileNameForLang(currentLangKey);
+        const box = createEl('div', 'cfs-turnstile-box');
+        box.appendChild(
+          createEl(
+            'p',
+            'cfs-muted',
+            `Ready to submit ${fileName}. Complete verification below, then click Confirm & Submit.`
+          )
+        );
+        box.appendChild(quickSubmitForm);
 
-      const confirmBtn = createEl('button', 'cfs-confirm-submit-btn', 'Confirm & Submit');
-      confirmBtn.type = 'button';
-      confirmBtn.addEventListener('click', () => {
-        syncQuickSubmitForm();
-        const nativeSubmit = quickSubmitForm.querySelector('input[type="submit"], button[type="submit"]');
-        if (typeof quickSubmitForm.requestSubmit === 'function') {
-          try {
-            quickSubmitForm.requestSubmit(nativeSubmit || undefined);
-            return;
-          } catch {
-            // fallback below
+        const confirmBtn = createEl('button', 'cfs-confirm-submit-btn', 'Confirm & Submit');
+        confirmBtn.type = 'button';
+        confirmBtn.addEventListener('click', () => {
+          syncQuickSubmitForm();
+          const nativeSubmit = quickSubmitForm.querySelector('input[type="submit"], button[type="submit"]');
+          if (typeof quickSubmitForm.requestSubmit === 'function') {
+            try {
+              quickSubmitForm.requestSubmit(nativeSubmit || undefined);
+              return;
+            } catch {
+              // fallback below
+            }
           }
-        }
-        if (nativeSubmit) {
-          nativeSubmit.click();
-        } else {
-          quickSubmitForm.submit();
-        }
-      });
-      box.appendChild(confirmBtn);
-      bottomBody.appendChild(box);
+          if (nativeSubmit) {
+            nativeSubmit.click();
+          } else {
+            quickSubmitForm.submit();
+          }
+        });
+        box.appendChild(confirmBtn);
+        bottomBody.appendChild(box);
+      } else {
+        // Don't render an empty dark box if the sidebar form has no Turnstile widget on this page
+        restoreQuickSubmitForm();
+        navigator.clipboard?.writeText(getEditorValue()).catch(() => {});
+        const nativeUrl = `${platformMeta?.homeUrl || 'https://codeforces.com/'}${problemInfo.submitUrl.replace(/^\//, '')}`;
+        lastSubmissionState = {
+          kind: 'running',
+          title: 'VERIFICATION REQUIRED',
+          detail: `No Turnstile widget was found inside this page's Quick Submit form. Your code has been copied to the clipboard — open the native ${PLATFORM_NAME} Submit page to verify and submit.`,
+          url: nativeUrl,
+          linkLabel: `Open ${PLATFORM_NAME} Submit Page ↗`
+        };
+      }
     }
 
     if (lastSubmissionState) {
