@@ -1458,6 +1458,45 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   margin-top: 0 !important;
 }
 
+/* Clean Turnstile-only wrapper for the native problem-page submit form */
+.cfs-hidden-cf-row {
+  display: none !important;
+}
+
+.cfs-turnstile-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.cfs-turnstile-box form {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.cfs-confirm-submit-btn {
+  background: #2cbb5d;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 7px 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cfs-confirm-submit-btn:hover {
+  background: #239b4b;
+}
+
 .cfs-sub-detail {
   margin: 0;
   font-size: 13px;

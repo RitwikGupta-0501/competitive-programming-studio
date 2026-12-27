@@ -98,6 +98,36 @@
   const quickSubmitNextSibling = quickSubmitForm ? quickSubmitForm.nextSibling : null;
   let isQuickSubmitMounted = false;
   let problemSubmissions = [];
+  let hiddenCfRows = [];
+
+  function hideRawQuickSubmitFields() {
+    if (!quickSubmitForm) return;
+    hiddenCfRows = [];
+    // Hide only the redundant language / file-upload / native submit rows,
+    // leaving the real Turnstile widget 100% visible & interactive.
+    const selectors = [
+      'select[name="programTypeId"]',
+      'input[type="file"][name="sourceFile"]',
+      'input[type="submit"]',
+      'button[type="submit"]'
+    ];
+    for (const sel of selectors) {
+      const el = quickSubmitForm.querySelector(sel);
+      if (!el) continue;
+      const row = el.closest('tr') || el.closest('.field') || el;
+      if (row && !hiddenCfRows.includes(row)) {
+        row.classList.add('cfs-hidden-cf-row');
+        hiddenCfRows.push(row);
+      }
+    }
+  }
+
+  function unhideRawQuickSubmitFields() {
+    for (const row of hiddenCfRows) {
+      row.classList.remove('cfs-hidden-cf-row');
+    }
+    hiddenCfRows = [];
+  }
   let isStudioActive = false;
   let activeBottomTab = 'tests';
   let selectedTestId = samples[0]?.id || null;
@@ -1504,6 +1534,7 @@
 
   function restoreQuickSubmitForm() {
     if (!quickSubmitForm || !quickSubmitParent) return;
+    unhideRawQuickSubmitFields();
     if (quickSubmitNextSibling) {
       quickSubmitParent.insertBefore(quickSubmitForm, quickSubmitNextSibling);
     } else {
@@ -1512,19 +1543,17 @@
     isQuickSubmitMounted = false;
   }
 
-  function renderQuickSubmitInTab(container) {
+  function syncQuickSubmitForm() {
     if (!quickSubmitForm) return false;
     const rawCode = getEditorValue();
     const fileName = getFileNameForLang(currentLangKey);
 
-    // Sync language dropdown inside the real Codeforces Quick Submit form
     const cfLangSelect = quickSubmitForm.querySelector('select[name="programTypeId"]');
     if (cfLangSelect && langSelect?.value) {
       cfLangSelect.value = langSelect.value;
       cfLangSelect.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    // Attach editor code as a real File via DataTransfer
     const fileInput = quickSubmitForm.querySelector('input[type="file"][name="sourceFile"]');
     if (fileInput) {
       try {
@@ -1537,29 +1566,47 @@
       }
     }
 
-    // Ensure submission panel has enough room for the real Turnstile widget
-    if (bottomPanelEl) {
-      const curH = bottomPanelEl.getBoundingClientRect().height;
-      if (curH < 270) {
-        bottomPanelEl.style.flexBasis = '290px';
-      }
-    }
-
-    const wrap = createEl('div', 'cfs-cf-quick-submit-wrap');
-    wrap.appendChild(
-      createEl(
-        'p',
-        'cfs-muted',
-        `Attached ${fileName} to Codeforces Quick Submit. Complete verification below and click Submit.`
-      )
-    );
-    wrap.appendChild(quickSubmitForm);
+    hideRawQuickSubmitFields();
     isQuickSubmitMounted = true;
-    container.appendChild(wrap);
     return true;
   }
 
   function renderSubmissionTab() {
+    if (isQuickSubmitMounted && !isAtCoder && quickSubmitForm) {
+      const fileName = getFileNameForLang(currentLangKey);
+      const box = createEl('div', 'cfs-turnstile-box');
+      box.appendChild(
+        createEl(
+          'p',
+          'cfs-muted',
+          `Ready to submit ${fileName}. Complete verification below, then click Confirm & Submit.`
+        )
+      );
+      box.appendChild(quickSubmitForm);
+
+      const confirmBtn = createEl('button', 'cfs-confirm-submit-btn', 'Confirm & Submit');
+      confirmBtn.type = 'button';
+      confirmBtn.addEventListener('click', () => {
+        syncQuickSubmitForm();
+        const nativeSubmit = quickSubmitForm.querySelector('input[type="submit"], button[type="submit"]');
+        if (typeof quickSubmitForm.requestSubmit === 'function') {
+          try {
+            quickSubmitForm.requestSubmit(nativeSubmit || undefined);
+            return;
+          } catch {
+            // fallback below
+          }
+        }
+        if (nativeSubmit) {
+          nativeSubmit.click();
+        } else {
+          quickSubmitForm.submit();
+        }
+      });
+      box.appendChild(confirmBtn);
+      bottomBody.appendChild(box);
+    }
+
     if (lastSubmissionState) {
       const card = createEl('div', 'cfs-sub-card');
       card.appendChild(
@@ -1703,9 +1750,21 @@
       return;
     }
 
-    // On Codeforces, copy code and link to the native Submit page for Turnstile verification
-    // (never hide/bypass Turnstile), while keeping the Submission tab clean with past submissions.
+    // On Codeforces, keep the sidebar's redundant language/file rows hidden,
+    // attach our editor code as a real File, and show only the visible Turnstile widget
+    // + a clean Confirm & Submit button inside the Submission tab.
     if (!isAtCoder) {
+      if (quickSubmitForm) {
+        syncQuickSubmitForm();
+        if (bottomPanelEl && bottomPanelEl.getBoundingClientRect().height < 260) {
+          bottomPanelEl.style.flexBasis = '270px';
+        }
+        activeBottomTab = 'submission';
+        lastSubmissionState = null;
+        renderBottomPanel();
+        return;
+      }
+
       navigator.clipboard?.writeText(rawCode).catch(() => {});
       activeBottomTab = 'submission';
       lastSubmissionState = {
