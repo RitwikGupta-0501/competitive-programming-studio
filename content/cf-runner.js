@@ -188,6 +188,25 @@
     return fields;
   }
 
+  function mergeLiveFormTokens(fd) {
+    for (const fieldName of ['ftaa', 'bfaa', '_tta']) {
+      if (!fd.get(fieldName)) {
+        const liveInput = document.querySelector(`input[name="${fieldName}"]`);
+        if (liveInput?.value) {
+          fd.set(fieldName, liveInput.value);
+        }
+      }
+    }
+  }
+
+  function appendCsrfQuery(urlStr, csrfToken) {
+    const u = new URL(urlStr, 'https://codeforces.com');
+    if (csrfToken && !u.searchParams.has('csrf_token')) {
+      u.searchParams.set('csrf_token', csrfToken);
+    }
+    return u.toString();
+  }
+
   async function runCustomTest({ sourceCode, input, programTypeId }) {
     const customTestUrl = 'https://codeforces.com/customtest';
 
@@ -239,14 +258,14 @@
     }
     fd.set('programTypeId', String(programTypeId));
     fd.set('source', sourceCode);
-    fd.set('sourceCode', sourceCode);
     fd.set('input', input);
     if (!fd.has('tabSize')) {
       fd.set('tabSize', '4');
     }
+    mergeLiveFormTokens(fd);
 
     const actionAttr = form.getAttribute('action') || '/customtest';
-    const postUrl = new URL(actionAttr, 'https://codeforces.com').toString();
+    const postUrl = appendCsrfQuery(actionAttr, csrfToken);
 
     const postRes = await fetch(postUrl, {
       method: 'POST',
@@ -350,9 +369,10 @@
     fd.set('programTypeId', String(programTypeId));
     fd.set('source', sourceCode);
     fd.set('tabSize', '4');
+    mergeLiveFormTokens(fd);
 
     const actionAttr = form?.getAttribute('action') || problemInfo.submitUrl;
-    const postUrl = new URL(actionAttr, 'https://codeforces.com').toString();
+    const postUrl = appendCsrfQuery(actionAttr, csrfToken);
 
     const postRes = await fetch(postUrl, {
       method: 'POST',
@@ -369,13 +389,23 @@
     const parser = new DOMParser();
     const resDoc = parser.parseFromString(postHtml, 'text/html');
     const errEl = resDoc.querySelector(
-      '.error.for__source, .error.for__submittedProblemCode, .error.for__submittedProblemIndex, .error.for__programTypeId, .error.for__sourceFile'
+      '.error.for__source, .error.for__submittedProblemCode, .error.for__submittedProblemIndex, .error.for__programTypeId, .error.for__sourceFile, form.submit-form .error, form.submitForm .error, .shiftUp.error'
     );
     if (errEl && errEl.textContent.trim()) {
       return {
         ok: false,
         fallbackUrl,
-        error: errEl.textContent.trim()
+        error: errEl.textContent.trim().replace(/\s+/g, ' ')
+      };
+    }
+
+    // Codeforces redirects to /my or /status when a submission is actually accepted into the queue
+    const stayedOnSubmit = /\/submit(\?|$|\/)/i.test(postRes.url);
+    if (stayedOnSubmit) {
+      return {
+        ok: false,
+        fallbackUrl,
+        error: 'Codeforces did not accept the submission. Open the native Submit page to check for validation errors or browser checks.'
       };
     }
 
