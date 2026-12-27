@@ -87,6 +87,16 @@
   let originalNextSibling = statementEl.nextSibling;
   const statementTitleEl = statementEl.querySelector('.header .title');
   const originalStatementTitle = statementTitleEl ? statementTitleEl.textContent : '';
+  const quickSubmitForm = !isAtCoder
+    ? document.querySelector('form.submit-form, form.submitForm') ||
+      Array.from(document.querySelectorAll('form')).find(
+        (f) => f.querySelector('input[type="file"][name="sourceFile"]') && f.querySelector('select[name="programTypeId"]')
+      ) ||
+      null
+    : null;
+  const quickSubmitParent = quickSubmitForm ? quickSubmitForm.parentElement : null;
+  const quickSubmitNextSibling = quickSubmitForm ? quickSubmitForm.nextSibling : null;
+  let isQuickSubmitMounted = false;
   let isStudioActive = false;
   let activeBottomTab = 'tests';
   let selectedTestId = samples[0]?.id || null;
@@ -1482,7 +1492,88 @@
     bottomBody.appendChild(wrap);
   }
 
+  function getFileNameForLang(langKey) {
+    if (langKey === 'cpp') return 'solution.cpp';
+    if (langKey === 'python') return 'solution.py';
+    if (langKey === 'java') return 'Main.java';
+    if (langKey === 'rust') return 'solution.rs';
+    if (langKey === 'js') return 'solution.js';
+    return 'solution.txt';
+  }
+
+  function restoreQuickSubmitForm() {
+    if (!quickSubmitForm || !quickSubmitParent) return;
+    if (quickSubmitNextSibling) {
+      quickSubmitParent.insertBefore(quickSubmitForm, quickSubmitNextSibling);
+    } else {
+      quickSubmitParent.appendChild(quickSubmitForm);
+    }
+    isQuickSubmitMounted = false;
+  }
+
+  function renderQuickSubmitInTab(container) {
+    if (!quickSubmitForm) return false;
+    const rawCode = getEditorValue();
+    const fileName = getFileNameForLang(currentLangKey);
+
+    // Sync language dropdown inside the real Codeforces Quick Submit form
+    const cfLangSelect = quickSubmitForm.querySelector('select[name="programTypeId"]');
+    if (cfLangSelect && langSelect?.value) {
+      cfLangSelect.value = langSelect.value;
+      cfLangSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // Attach editor code as a real File via DataTransfer
+    const fileInput = quickSubmitForm.querySelector('input[type="file"][name="sourceFile"]');
+    if (fileInput) {
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(new File([rawCode], fileName, { type: 'text/plain' }));
+        fileInput.files = dt.files;
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch {
+        // leave file input untouched if DataTransfer fails
+      }
+    }
+
+    // Ensure submission panel has enough room for the real Turnstile widget
+    if (bottomPanelEl) {
+      const curH = bottomPanelEl.getBoundingClientRect().height;
+      if (curH < 270) {
+        bottomPanelEl.style.flexBasis = '290px';
+      }
+    }
+
+    const wrap = createEl('div', 'cfs-cf-quick-submit-wrap');
+    wrap.appendChild(
+      createEl(
+        'p',
+        'cfs-muted',
+        `Attached ${fileName} to Codeforces Quick Submit. Complete verification below and click Submit.`
+      )
+    );
+    wrap.appendChild(quickSubmitForm);
+    isQuickSubmitMounted = true;
+    container.appendChild(wrap);
+    return true;
+  }
+
   function renderSubmissionTab() {
+    if (isQuickSubmitMounted && !isAtCoder && quickSubmitForm) {
+      const wrap = createEl('div', 'cfs-cf-quick-submit-wrap');
+      const fileName = getFileNameForLang(currentLangKey);
+      wrap.appendChild(
+        createEl(
+          'p',
+          'cfs-muted',
+          `Attached ${fileName} to Codeforces Quick Submit. Complete verification below and click Submit.`
+        )
+      );
+      wrap.appendChild(quickSubmitForm);
+      bottomBody.appendChild(wrap);
+      return;
+    }
+
     if (!lastSubmissionState) {
       bottomBody.appendChild(
         createEl(
@@ -1589,7 +1680,23 @@
     const rawCode = getEditorValue();
     const code = rawCode.trim();
     if (!code) {
-      showBanner('Write some code before submitting.', 'warn');
+      activeBottomTab = 'submission';
+      lastSubmissionState = {
+        kind: 'error',
+        title: 'EMPTY CODE',
+        detail: 'Write some code before submitting.'
+      };
+      renderBottomPanel();
+      return;
+    }
+
+    // On Codeforces, move the real sidebar Quick Submit form (with its live Turnstile widget)
+    // right into the Submission tab and attach the editor code as a File via DataTransfer.
+    if (!isAtCoder && quickSubmitForm) {
+      navigator.clipboard?.writeText(rawCode).catch(() => {});
+      activeBottomTab = 'submission';
+      bottomBody.replaceChildren();
+      renderQuickSubmitInTab(bottomBody);
       return;
     }
 
@@ -1772,6 +1879,7 @@
     if (statementTitleEl && originalStatementTitle) {
       statementTitleEl.textContent = originalStatementTitle;
     }
+    restoreQuickSubmitForm();
     if (originalParent) {
       if (originalNextSibling) {
         originalParent.insertBefore(statementEl, originalNextSibling);

@@ -1421,6 +1421,60 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
   gap: 6px;
 }
 
+/* Embedded native Codeforces Quick Submit form inside Submission tab */
+.cfs-cf-quick-submit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cfs-cf-quick-submit-wrap form {
+  margin: 0 !important;
+  padding: 12px !important;
+  background: var(--bg) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px !important;
+  color: var(--text) !important;
+  font-size: 13px !important;
+}
+
+.cfs-cf-quick-submit-wrap table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+}
+
+.cfs-cf-quick-submit-wrap td {
+  padding: 5px 6px !important;
+  color: var(--text) !important;
+  vertical-align: middle !important;
+}
+
+.cfs-cf-quick-submit-wrap select,
+.cfs-cf-quick-submit-wrap input[type="file"] {
+  background: var(--surface-elev) !important;
+  color: var(--text-strong) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px !important;
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+  max-width: 100% !important;
+}
+
+.cfs-cf-quick-submit-wrap input[type="submit"] {
+  background: #2cbb5d !important;
+  color: #fff !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 6px 16px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+.cfs-cf-quick-submit-wrap input[type="submit"]:hover {
+  background: #239b4b !important;
+}
+
 .cfs-sub-detail {
   margin: 0;
   font-size: 13px;
