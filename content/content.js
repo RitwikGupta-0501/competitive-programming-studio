@@ -65,6 +65,8 @@
     editorActiveLine: true,
     editorCodeFolding: true,
     editorLineWrap: false,
+    keybindRun: 'Ctrl+Enter',
+    keybindSubmit: 'Ctrl+Shift+Enter',
     customTemplates: {}
   };
 
@@ -1063,14 +1065,14 @@
     const btnGroup = createEl('div', 'cfs-btn-group');
     runBtn = createEl('button', 'cfs-btn cfs-btn-run');
     runBtn.type = 'button';
-    runBtn.title = 'Run sample tests (Ctrl+Enter)';
+    runBtn.title = `Run sample tests (${settings.keybindRun || DEFAULT_SETTINGS.keybindRun})`;
     runBtn.setAttribute('aria-label', 'Run Tests');
     setBtnLabel(runBtn, 'Run', createPlayIcon);
     runBtn.addEventListener('click', handleRunTests);
 
     submitBtn = createEl('button', 'cfs-btn cfs-btn-submit');
     submitBtn.type = 'button';
-    submitBtn.title = 'Submit solution (Ctrl+Shift+Enter)';
+    submitBtn.title = `Submit solution (${settings.keybindSubmit || DEFAULT_SETTINGS.keybindSubmit})`;
     setBtnLabel(submitBtn, 'Submit', createSubmitIcon);
     submitBtn.addEventListener('click', handleSubmit);
 
@@ -2183,23 +2185,60 @@
     document.body.appendChild(pill);
   }
 
-  // Keyboard shortcuts: Ctrl/Cmd+Enter (Run), Ctrl/Cmd+Shift+Enter (Submit), Ctrl/Cmd+B (Toggle problem pane), Esc (close submit spotlight)
+  function matchesKeybind(e, binding) {
+    if (!binding || typeof binding !== 'string') return false;
+    const parts = binding.split('+').map((p) => p.trim()).filter(Boolean);
+    if (parts.length === 0) return false;
+    let needCtrl = false;
+    let needAlt = false;
+    let needShift = false;
+    let mainKey = '';
+    for (const part of parts) {
+      const lower = part.toLowerCase();
+      if (lower === 'ctrl' || lower === 'cmd' || lower === 'meta') needCtrl = true;
+      else if (lower === 'alt' || lower === 'option') needAlt = true;
+      else if (lower === 'shift') needShift = true;
+      else mainKey = lower;
+    }
+    if (!mainKey) return false;
+    const eventKey = e.key === ' ' ? 'space' : (e.key || '').toLowerCase();
+    const hasCtrl = Boolean(e.ctrlKey || e.metaKey);
+    return (
+      hasCtrl === needCtrl &&
+      Boolean(e.altKey) === needAlt &&
+      Boolean(e.shiftKey) === needShift &&
+      eventKey === mainKey
+    );
+  }
+
+  function refreshActionTooltips() {
+    if (runBtn) {
+      runBtn.title = `Run sample tests (${settings.keybindRun || DEFAULT_SETTINGS.keybindRun})`;
+    }
+    if (submitBtn) {
+      submitBtn.title = `Submit solution (${settings.keybindSubmit || DEFAULT_SETTINGS.keybindSubmit})`;
+    }
+  }
+
+  // Keyboard shortcuts: configurable Run/Submit + Ctrl/Cmd+B (Toggle problem pane) + Esc (close submit spotlight)
   window.addEventListener('keydown', (e) => {
     if (!isStudioActive) return;
     if (e.key === 'Escape' && document.body.classList.contains('cf-studio-submit-open')) {
       closeInPlaceQuickSubmit();
       return;
     }
-    const mod = e.ctrlKey || e.metaKey;
-    if (!mod) return;
-
-    if (e.key === 'Enter' && e.shiftKey) {
+    if (matchesKeybind(e, settings.keybindSubmit || DEFAULT_SETTINGS.keybindSubmit)) {
       e.preventDefault();
       handleSubmit();
-    } else if (e.key === 'Enter' && !e.shiftKey) {
+      return;
+    }
+    if (matchesKeybind(e, settings.keybindRun || DEFAULT_SETTINGS.keybindRun)) {
       e.preventDefault();
       handleRunTests();
-    } else if (e.key.toLowerCase() === 'b' && !e.shiftKey && !e.altKey) {
+      return;
+    }
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'b' && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       toggleProblemPane();
     }
@@ -2215,6 +2254,7 @@
       customTemplates: { ...(settings.customTemplates || {}) }
     };
     applyTheme();
+    refreshActionTooltips();
     if (settings.enabled && !isStudioActive) {
       activateStudio();
     } else if (!settings.enabled && isStudioActive) {

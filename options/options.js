@@ -37,6 +37,8 @@ const DEFAULT_SETTINGS = {
   editorActiveLine: true,
   editorCodeFolding: true,
   editorLineWrap: false,
+  keybindRun: 'Ctrl+Enter',
+  keybindSubmit: 'Ctrl+Shift+Enter',
   siteModes: {
     codeforces: 'studio',
     atcoder: 'studio',
@@ -88,6 +90,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elEdActiveLine = document.getElementById('opt-ed-active-line');
   const elEdFolding = document.getElementById('opt-ed-folding');
   const elEdLineWrap = document.getElementById('opt-ed-line-wrap');
+  const elKeybindRun = document.getElementById('opt-keybind-run');
+  const elKeybindSubmit = document.getElementById('opt-keybind-submit');
+  const elResetKeybinds = document.getElementById('btn-reset-keybinds');
+  const elKeybindMsg = document.getElementById('keybind-msg');
   const elTabs = document.getElementById('template-tabs');
   const elTemplateEditor = document.getElementById('template-editor');
   const elSaveTemplate = document.getElementById('btn-save-template');
@@ -213,6 +219,88 @@ document.addEventListener('DOMContentLoaded', async () => {
   elEdActiveLine.checked = settings.editorActiveLine !== false;
   elEdFolding.checked = settings.editorCodeFolding !== false;
   elEdLineWrap.checked = Boolean(settings.editorLineWrap);
+
+  function normalizeKeyName(key) {
+    if (!key) return '';
+    if (key === ' ') return 'Space';
+    if (key.length === 1) return key.toUpperCase();
+    return key;
+  }
+
+  function formatKeyEvent(e) {
+    const k = normalizeKeyName(e.key);
+    if (!k || k === 'Control' || k === 'Shift' || k === 'Alt' || k === 'Meta') return null;
+    const parts = [];
+    if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
+    if (e.altKey) parts.push('Alt');
+    if (e.shiftKey) parts.push('Shift');
+    parts.push(k);
+    return parts.join('+');
+  }
+
+  function renderKeybinds() {
+    elKeybindRun.textContent = settings.keybindRun || DEFAULT_SETTINGS.keybindRun;
+    elKeybindSubmit.textContent = settings.keybindSubmit || DEFAULT_SETTINGS.keybindSubmit;
+  }
+  renderKeybinds();
+
+  let activeRecorder = null;
+  function stopRecording() {
+    if (!activeRecorder) return;
+    activeRecorder.btn.classList.remove('is-recording');
+    activeRecorder = null;
+    renderKeybinds();
+  }
+
+  function startRecording(key, btn) {
+    if (activeRecorder && activeRecorder.btn === btn) {
+      stopRecording();
+      return;
+    }
+    stopRecording();
+    activeRecorder = { key, btn };
+    btn.classList.add('is-recording');
+    btn.textContent = 'Press keys...';
+    elKeybindMsg.hidden = true;
+  }
+
+  elKeybindRun.addEventListener('click', () => startRecording('keybindRun', elKeybindRun));
+  elKeybindSubmit.addEventListener('click', () => startRecording('keybindSubmit', elKeybindSubmit));
+
+  elResetKeybinds.addEventListener('click', () => {
+    stopRecording();
+    elKeybindMsg.hidden = true;
+    save({
+      keybindRun: DEFAULT_SETTINGS.keybindRun,
+      keybindSubmit: DEFAULT_SETTINGS.keybindSubmit
+    }, 'Shortcuts reset');
+    renderKeybinds();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!activeRecorder) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      stopRecording();
+      return;
+    }
+    const combo = formatKeyEvent(e);
+    if (!combo) return;
+    const { key } = activeRecorder;
+    const otherKey = key === 'keybindRun' ? 'keybindSubmit' : 'keybindRun';
+    const otherVal = settings[otherKey] || DEFAULT_SETTINGS[otherKey];
+    if (combo === otherVal) {
+      elKeybindMsg.textContent = `"${combo}" is already assigned to the other action.`;
+      elKeybindMsg.hidden = false;
+      stopRecording();
+      return;
+    }
+    elKeybindMsg.hidden = true;
+    stopRecording();
+    save({ [key]: combo }, `Shortcut saved: ${combo}`);
+    renderKeybinds();
+  }, true);
 
   renderTabs();
   elTemplateEditor.value = getEffectiveTemplate(activeTemplateLang);

@@ -228,6 +228,35 @@
         </div>
       </section>
 
+      <!-- Keyboard Shortcuts -->
+      <section class="card card-full">
+        <div class="card-head">
+          <div>
+            <h2>Keyboard Shortcuts</h2>
+            <p class="subtitle">Click a shortcut and press the new key combination. Press Esc to cancel.</p>
+          </div>
+          <button type="button" id="btn-reset-keybinds" class="btn btn-secondary">Reset Defaults</button>
+        </div>
+        <div class="two-col">
+          <div class="row keybind-row">
+            <div>
+              <span class="label">Run Sample Tests</span>
+              <span class="hint">Triggers the Run button in the Studio editor.</span>
+            </div>
+            <button type="button" id="opt-keybind-run" class="keybind-btn" title="Click to change shortcut">Ctrl+Enter</button>
+          </div>
+
+          <div class="row keybind-row">
+            <div>
+              <span class="label">Submit Solution</span>
+              <span class="hint">Opens/triggers the Submit flow.</span>
+            </div>
+            <button type="button" id="opt-keybind-submit" class="keybind-btn" title="Click to change shortcut">Ctrl+Shift+Enter</button>
+          </div>
+        </div>
+        <span id="keybind-msg" class="hint" hidden></span>
+      </section>
+
       <!-- Editor Features (CodeMirror 6) -->
       <section class="card card-full">
         <h2>Editor Features</h2>

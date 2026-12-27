@@ -272,6 +272,37 @@ input[type="range"] {
   background: rgba(97, 175, 239, 0.24);
 }
 
+.keybind-row {
+  cursor: default;
+}
+
+.keybind-btn {
+  min-width: 140px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-strong);
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.keybind-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-border);
+}
+
+.keybind-btn.is-recording {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(97, 175, 239, 0.2);
+}
+
 @media (max-width: 720px) {
   .grid {
     grid-template-columns: 1fr;
