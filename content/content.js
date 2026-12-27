@@ -97,6 +97,7 @@
   const quickSubmitParent = quickSubmitForm ? quickSubmitForm.parentElement : null;
   const quickSubmitNextSibling = quickSubmitForm ? quickSubmitForm.nextSibling : null;
   let isQuickSubmitMounted = false;
+  let problemSubmissions = [];
   let isStudioActive = false;
   let activeBottomTab = 'tests';
   let selectedTestId = samples[0]?.id || null;
@@ -1559,18 +1560,54 @@
   }
 
   function renderSubmissionTab() {
-    if (isQuickSubmitMounted && !isAtCoder && quickSubmitForm) {
-      const wrap = createEl('div', 'cfs-cf-quick-submit-wrap');
-      const fileName = getFileNameForLang(currentLangKey);
-      wrap.appendChild(
+    if (lastSubmissionState) {
+      const card = createEl('div', 'cfs-sub-card');
+      card.appendChild(
         createEl(
-          'p',
-          'cfs-muted',
-          `Attached ${fileName} to Codeforces Quick Submit. Complete verification below and click Submit.`
+          'span',
+          `cfs-status-badge cfs-status-${lastSubmissionState.kind}`,
+          lastSubmissionState.title
         )
       );
-      wrap.appendChild(quickSubmitForm);
-      bottomBody.appendChild(wrap);
+      if (lastSubmissionState.detail) {
+        card.appendChild(createEl('p', 'cfs-sub-detail', lastSubmissionState.detail));
+      }
+      if (lastSubmissionState.meta) {
+        card.appendChild(createEl('p', 'cfs-muted', lastSubmissionState.meta));
+      }
+      if (lastSubmissionState.url) {
+        const a = createEl('a', 'cfs-inline-link', lastSubmissionState.linkLabel || `View on ${PLATFORM_NAME} ↗`);
+        a.href = lastSubmissionState.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        card.appendChild(a);
+      }
+      bottomBody.appendChild(card);
+    }
+
+    if (problemSubmissions.length > 0) {
+      const listWrap = createEl('div', 'cfs-sub-history');
+      listWrap.appendChild(createEl('div', 'cfs-sub-history-title', 'Your Submissions'));
+      for (const sub of problemSubmissions) {
+        const row = createEl('div', 'cfs-sub-row');
+        const verdict = sub.verdict || 'TESTING';
+        const kind = verdict === 'OK' ? 'pass' : verdict === 'TESTING' ? 'running' : 'fail';
+        row.appendChild(
+          createEl('span', `cfs-status-badge cfs-status-${kind}`, verdict === 'OK' ? 'AC' : verdict.replace(/_/g, ' '))
+        );
+        row.appendChild(createEl('span', 'cfs-sub-lang', sub.language || ''));
+        if (sub.creationTimeSeconds) {
+          row.appendChild(createEl('span', 'cfs-muted', new Date(sub.creationTimeSeconds * 1000).toLocaleDateString()));
+        }
+        const subId = String(sub.id || '').split(':')[1] || sub.id;
+        const a = createEl('a', 'cfs-inline-link cfs-sub-link', `#${subId} ↗`);
+        a.href = platformMeta?.submissionUrl({ contestId: sub.contestId, id: subId }) || '#';
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        row.appendChild(a);
+        listWrap.appendChild(row);
+      }
+      bottomBody.appendChild(listWrap);
       return;
     }
 
@@ -1579,34 +1616,10 @@
         createEl(
           'p',
           'cfs-muted',
-          `Click "Submit" to send your solution directly using your logged-in ${PLATFORM_NAME} session.`
+          `No submissions recorded for this problem yet. Click "Submit" to send your solution on ${PLATFORM_NAME}.`
         )
       );
-      return;
     }
-
-    const card = createEl('div', 'cfs-sub-card');
-    card.appendChild(
-      createEl(
-        'span',
-        `cfs-status-badge cfs-status-${lastSubmissionState.kind}`,
-        lastSubmissionState.title
-      )
-    );
-    if (lastSubmissionState.detail) {
-      card.appendChild(createEl('p', 'cfs-sub-detail', lastSubmissionState.detail));
-    }
-    if (lastSubmissionState.meta) {
-      card.appendChild(createEl('p', 'cfs-muted', lastSubmissionState.meta));
-    }
-    if (lastSubmissionState.url) {
-      const a = createEl('a', 'cfs-inline-link', lastSubmissionState.linkLabel || `View on ${PLATFORM_NAME} ↗`);
-      a.href = lastSubmissionState.url;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      card.appendChild(a);
-    }
-    bottomBody.appendChild(card);
   }
 
   async function handleRunTests() {
@@ -1690,13 +1703,22 @@
       return;
     }
 
-    // On Codeforces, move the real sidebar Quick Submit form (with its live Turnstile widget)
-    // right into the Submission tab and attach the editor code as a File via DataTransfer.
-    if (!isAtCoder && quickSubmitForm) {
+    // On Codeforces, copy code and link to the native Submit page for Turnstile verification
+    // (never hide/bypass Turnstile), while keeping the Submission tab clean with past submissions.
+    if (!isAtCoder) {
       navigator.clipboard?.writeText(rawCode).catch(() => {});
       activeBottomTab = 'submission';
-      bottomBody.replaceChildren();
-      renderQuickSubmitInTab(bottomBody);
+      lastSubmissionState = {
+        kind: 'running',
+        title: 'VERIFICATION REQUIRED',
+        detail: `${PLATFORM_NAME} requires a Turnstile check to submit. Your code has been copied to the clipboard — complete the check and press Submit on the native page.`,
+        url: `${platformMeta?.homeUrl || 'https://codeforces.com/'}${problemInfo.submitUrl.replace(/^\//, '')}`,
+        linkLabel: `Open ${PLATFORM_NAME} Submit Page ↗`
+      };
+      renderBottomPanel();
+      if (runner.getUserHandle()) {
+        pollVerdict(runner.getUserHandle(), 0);
+      }
       return;
     }
 
@@ -1969,7 +1991,7 @@
 
   async function fetchUserProblemTracking() {
     try {
-      const [statusRes, noteRes, bmRes, navRes] = await Promise.all([
+      const [statusRes, noteRes, bmRes, navRes, subsRes] = await Promise.all([
         chrome.runtime.sendMessage({
           type: 'GET_PROBLEM_USER_STATUS',
           platform: PLATFORM,
@@ -1991,8 +2013,18 @@
           contestId: problemInfo.contestId,
           index: problemInfo.index,
           section: problemInfo.section
+        }),
+        chrome.runtime.sendMessage({
+          type: 'GET_PROBLEM_SUBMISSIONS',
+          platform: PLATFORM,
+          problemId: problemInfo.problemKey
         })
       ]);
+
+      if (subsRes?.ok && Array.isArray(subsRes.submissions)) {
+        problemSubmissions = subsRes.submissions;
+        if (activeBottomTab === 'submission') renderBottomPanel();
+      }
 
       if (navRes?.ok) {
         if (prevNavBtn && navRes.prevUrl) {

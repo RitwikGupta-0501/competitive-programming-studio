@@ -120,6 +120,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (type === 'GET_PROBLEM_SUBMISSIONS') {
+        const key = DB.makeProblemKey(message.platform || 'codeforces', message.problemId);
+        const all = await DB.getAllByIndex('submissions', 'problemKey', key);
+        const sorted = all
+          .sort((a, b) => (b.creationTimeSeconds || 0) - (a.creationTimeSeconds || 0))
+          .slice(0, 15);
+        sendResponse({ ok: true, submissions: sorted });
+        return;
+      }
+
       // --- User Data (IndexedDB, namespaced keys like "codeforces:1850A") ---
       if (type === 'DB_GET_DRAFT') {
         const key = DB.makeProblemKey(message.platform, message.problemId);
