@@ -1153,12 +1153,35 @@ body.cf-studio-active > *:not(#cf-studio-root):not(script):not(style) {
 .cfs-ac-var { color: var(--orange); }
 
 /* Bottom panel */
+.cfs-h-divider {
+  height: 6px;
+  cursor: row-resize;
+  background: var(--border);
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.cfs-h-divider:hover {
+  background: var(--accent);
+}
+
+.cfs-inline-test-error {
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(224, 108, 117, 0.14);
+  border: 1px solid rgba(224, 108, 117, 0.35);
+  color: var(--red);
+  font-size: 12.5px;
+}
+
 .cfs-bottom-panel {
   flex: 0 0 230px;
+  min-height: 110px;
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border-top: 1px solid var(--border);
+  border-top: none;
   overflow: hidden;
 }
 

@@ -101,6 +101,7 @@
   let runBtn, submitBtn, themeToggleBtn, bottomBody, statusBanner, splitLeft, splitRight, divider;
   let collapsePaneBtn, isProblemPaneCollapsed = false;
   let prevNavBtn, nextNavBtn, streakCountEl, avatarBtn, jumpToNotesFn;
+  let hDivider, bottomPanelEl, inlineTestError = null;
   let timerExpanded = false;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -776,6 +777,9 @@
     if (codeEditor) {
       codeEditor.updateOptions(settings);
     }
+    if (bottomPanelEl && settings.bottomPanelHeight) {
+      bottomPanelEl.style.flexBasis = `${Math.max(110, Number(settings.bottomPanelHeight) || 230)}px`;
+    }
   }
 
   function applyTheme() {
@@ -1157,8 +1161,11 @@
       );
     }
 
-    // Bottom panel (Test cases / Submission)
+    // Bottom panel (Test cases / Submission / Notes)
     const bottomPanel = createEl('div', 'cfs-bottom-panel');
+    bottomPanelEl = bottomPanel;
+    hDivider = createEl('div', 'cfs-h-divider');
+    hDivider.title = 'Drag to resize test cases panel';
     const tabBar = createEl('div', 'cfs-tab-bar');
 
     const testsTabBtn = createEl('button', 'cfs-tab-btn is-active', `Test Cases (${samples.length})`);
@@ -1202,11 +1209,12 @@
     bottomBody = createEl('div', 'cfs-bottom-body');
     bottomPanel.append(tabBar, bottomBody);
 
-    splitRight.append(editorToolbar, editorWrap, bottomPanel);
+    splitRight.append(editorToolbar, editorWrap, hDivider, bottomPanel);
     splitPane.append(splitLeft, divider, splitRight);
     root.append(topbar, statusBanner, splitPane);
 
     setupDividerDrag(splitPane);
+    setupHorizontalDividerDrag(splitRight, bottomPanel);
     applyPreferences();
     renderTimer();
     startTimerTicker();
@@ -1223,6 +1231,36 @@
     for (const tag of tags) {
       tagsContainer.appendChild(createEl('span', 'cfs-tag-chip', tag));
     }
+  }
+
+  function setupHorizontalDividerDrag(rightPane, bottomPanel) {
+    let dragging = false;
+    hDivider.addEventListener('mousedown', (e) => {
+      dragging = true;
+      e.preventDefault();
+      document.body.style.cursor = 'row-resize';
+      document.body.style.userSelect = 'none';
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const rect = rightPane.getBoundingClientRect();
+      const rawHeight = rect.bottom - e.clientY;
+      const maxHeight = Math.max(160, Math.floor(rect.height * 0.72));
+      const clamped = Math.min(maxHeight, Math.max(110, Math.round(rawHeight)));
+      bottomPanel.style.flexBasis = `${clamped}px`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      const h = Math.round(bottomPanel.getBoundingClientRect().height);
+      if (h >= 110) {
+        saveSettings({ bottomPanelHeight: h }).catch(() => {});
+      }
+    });
   }
 
   function setupDividerDrag(splitPane) {
@@ -1265,6 +1303,12 @@
     if (activeBottomTab === 'notes') {
       renderNotesTab();
       return;
+    }
+
+    if (inlineTestError) {
+      const errBox = createEl('div', 'cfs-inline-test-error');
+      errBox.appendChild(createEl('span', '', inlineTestError));
+      bottomBody.appendChild(errBox);
     }
 
     if (samples.length === 0) {
@@ -1479,14 +1523,21 @@
     const rawCode = getEditorValue();
     const code = rawCode.trim();
     if (!code) {
-      showBanner('Write some code before running tests.', 'warn');
+      inlineTestError = 'Write some code before running tests.';
+      if (jumpToNotesFn) {
+        activeBottomTab = 'tests';
+      }
+      renderBottomPanel();
       return;
     }
     if (samples.length === 0) {
-      showBanner('Add at least one test case first.', 'warn');
+      inlineTestError = 'Add at least one test case first.';
+      activeBottomTab = 'tests';
+      renderBottomPanel();
       return;
     }
 
+    inlineTestError = null;
     isRunningTests = true;
     runBtn.disabled = true;
     setBtnLabel(runBtn, 'Running...', createPlayIcon);
@@ -1513,7 +1564,6 @@
           verdict: res.verdict,
           fallbackUrl: res.fallbackUrl
         };
-        showBanner(res.error, 'error', res.fallbackUrl, 'Open Custom Test');
         renderBottomPanel();
         break;
       }
