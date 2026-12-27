@@ -1822,9 +1822,8 @@
 
     const programTypeId = langSelect.value;
 
-    for (const tc of samples) {
+    const runOneCase = async (tc) => {
       testResults[tc.id] = { status: 'running', output: '' };
-      selectedTestId = tc.id;
       renderBottomPanel();
 
       const res = await runner.runCustomTest({
@@ -1840,8 +1839,9 @@
           verdict: res.verdict,
           fallbackUrl: res.fallbackUrl
         };
+        selectedTestId = tc.id;
         renderBottomPanel();
-        break;
+        return false;
       }
 
       const expectedNorm = runner.normalizeOutput(tc.expected);
@@ -1853,6 +1853,30 @@
         testResults[tc.id] = { status: 'fail', output: res.output, verdict: res.verdict };
       }
       renderBottomPanel();
+      return true;
+    };
+
+    if (!isAtCoder && samples.length > 1) {
+      // Codeforces supports concurrent customTestSubmitIds — run up to 3 in parallel with a small stagger
+      selectedTestId = samples[0].id;
+      const queue = samples.slice();
+      const concurrency = Math.min(3, queue.length);
+      const workers = Array.from({ length: concurrency }, async (_, wIdx) => {
+        if (wIdx > 0) await new Promise((r) => setTimeout(r, wIdx * 150));
+        while (queue.length > 0) {
+          const tc = queue.shift();
+          if (!tc) break;
+          await runOneCase(tc);
+        }
+      });
+      await Promise.all(workers);
+    } else {
+      // AtCoder custom_test shares one slot per user, so run sequentially
+      for (const tc of samples) {
+        selectedTestId = tc.id;
+        const ok = await runOneCase(tc);
+        if (!ok) break;
+      }
     }
 
     isRunningTests = false;

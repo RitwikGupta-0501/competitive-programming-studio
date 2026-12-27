@@ -279,8 +279,10 @@
     }
 
     // Step 2: Poll POST https://codeforces.com/data/customtest (action=getVerdict)
-    for (let i = 0; i < 20; i++) {
-      await new Promise((r) => setTimeout(r, 700));
+    // Adaptive backoff: fast initial checks for quick runs without hammering Codeforces on slow ones.
+    const delays = [250, 350, 450, 600, 750];
+    for (let i = 0; i < 24; i++) {
+      await new Promise((r) => setTimeout(r, delays[Math.min(i, delays.length - 1)]));
       const pollBody = new URLSearchParams({
         communityCode: '',
         action: 'getVerdict',
