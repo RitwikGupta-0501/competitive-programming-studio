@@ -84,24 +84,68 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .caption {
 
 .cfs-spotlight-submit table {
   width: 100% !important;
+  border-collapse: collapse !important;
+  table-layout: fixed !important;
 }
 
 .cfs-spotlight-submit td {
   color: inherit !important;
   font-size: 12.5px !important;
-  padding: 6px 4px !important;
+  padding: 7px 0 !important;
   border: none !important;
+  vertical-align: middle !important;
+  box-sizing: border-box !important;
+}
+
+.cfs-spotlight-submit td:first-child {
+  width: 92px !important;
+  padding-right: 12px !important;
+  text-align: right !important;
+  white-space: nowrap !important;
+  color: #abb2bf !important;
+  font-weight: 500 !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit td:first-child {
+  color: #525866 !important;
+}
+
+.cfs-spotlight-submit td:last-child {
+  width: auto !important;
 }
 
 .cfs-spotlight-submit select,
 .cfs-spotlight-submit input[type="file"] {
+  display: block !important;
   width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
   background: #282c34 !important;
   color: #e6ebf5 !important;
   border: 1px solid #3a404d !important;
   border-radius: 7px !important;
-  padding: 6px 8px !important;
+  padding: 7px 10px !important;
   font-size: 12.5px !important;
+  line-height: 1.4 !important;
+  height: auto !important;
+}
+
+.cfs-spotlight-submit input[type="file"]::file-selector-button {
+  background: #353b45 !important;
+  color: #e6ebf5 !important;
+  border: 1px solid #4b5263 !important;
+  border-radius: 5px !important;
+  padding: 3px 10px !important;
+  margin-right: 10px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"]::file-selector-button {
+  background: #e5e7eb !important;
+  color: #1b1f27 !important;
+  border-color: #d0d5dd !important;
 }
 
 body[data-cfs-submit-theme="light"] .cfs-spotlight-submit select,
@@ -111,19 +155,36 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
   border-color: #d0d5dd !important;
 }
 
-.cfs-spotlight-submit input[type="submit"] {
-  background: #2cbb5d !important;
-  color: #fff !important;
-  border: none !important;
-  border-radius: 8px !important;
-  padding: 8px 20px !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  margin-top: 8px !important;
+.cfs-spotlight-submit .cf-turnstile,
+.cfs-spotlight-submit [class*="turnstile"] {
+  margin: 10px auto 6px !important;
+  display: flex !important;
+  justify-content: center !important;
 }
 
-.cfs-spotlight-submit input[type="submit"]:hover {
+.cfs-spotlight-submit input[type="submit"],
+.cfs-spotlight-submit .submit {
+  display: block !important;
+  width: 100% !important;
+  max-width: 220px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  margin: 12px auto 2px !important;
+  padding: 0 20px !important;
+  box-sizing: border-box !important;
+  background: #2cbb5d !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 8px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  cursor: pointer !important;
+  vertical-align: middle !important;
+}
+
+.cfs-spotlight-submit input[type="submit"]:hover,
+.cfs-spotlight-submit .submit:hover {
   background: #239b4b !important;
 }
 
