@@ -13,65 +13,194 @@ body.cf-studio-submit-open #cf-studio-root {
   display: none !important;
 }
 
-body.cf-studio-submit-open {
-  background: #21252b !important;
+body.cf-studio-submit-open > *:not(.cfs-submit-spotlight-bar):not(.cfs-submit-backdrop):not(script):not(style) {
+  visibility: visible !important;
 }
 
-body.cf-studio-submit-open > *:not(.cfs-submit-spotlight-bar):not(script):not(style) {
-  visibility: visible !important;
+.cfs-submit-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 999990 !important;
+  background: rgba(15, 17, 23, 0.78) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-submit-backdrop {
+  background: rgba(226, 232, 240, 0.76) !important;
+}
+
+.cfs-submit-backdrop[hidden] {
+  display: none !important;
 }
 
 .cfs-spotlight-submit {
   position: fixed !important;
   top: 50% !important;
   left: 50% !important;
-  transform: translate(-50%, -50%) !important;
+  transform: translate(-50%, -44%) !important;
   z-index: 999995 !important;
-  min-width: 340px !important;
+  min-width: 360px !important;
   max-width: 460px !important;
   width: 92vw !important;
-  padding: 16px !important;
-  border-radius: 12px !important;
-  background: #ffffff !important;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55) !important;
+  margin: 0 !important;
+  padding: 20px 22px !important;
+  border-radius: 14px !important;
+  background: #21252b !important;
+  color: #abb2bf !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55) !important;
   border: 1px solid #3a404d !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit {
+  background: #ffffff !important;
+  color: #383a42 !important;
+  border-color: #d0d5dd !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* Cleanly hide Codeforces' boxy sidebox corner/caption chrome */
+.cfs-spotlight-submit .roundbox-lt,
+.cfs-spotlight-submit .roundbox-rt,
+.cfs-spotlight-submit .roundbox-lb,
+.cfs-spotlight-submit .roundbox-rb {
+  display: none !important;
+}
+
+.cfs-spotlight-submit .caption {
+  color: #e6ebf5 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  border-bottom: 1px solid #3a404d !important;
+  padding: 0 0 10px !important;
+  margin: 0 0 12px !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .caption {
+  color: #1b1f27 !important;
+  border-bottom-color: #e5e7eb !important;
+}
+
+.cfs-spotlight-submit table {
+  width: 100% !important;
+}
+
+.cfs-spotlight-submit td {
+  color: inherit !important;
+  font-size: 12.5px !important;
+  padding: 6px 4px !important;
+  border: none !important;
+}
+
+.cfs-spotlight-submit select,
+.cfs-spotlight-submit input[type="file"] {
+  width: 100% !important;
+  background: #282c34 !important;
+  color: #e6ebf5 !important;
+  border: 1px solid #3a404d !important;
+  border-radius: 7px !important;
+  padding: 6px 8px !important;
+  font-size: 12.5px !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit select,
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
+  background: #f4f6fa !important;
+  color: #1b1f27 !important;
+  border-color: #d0d5dd !important;
+}
+
+.cfs-spotlight-submit input[type="submit"] {
+  background: #2cbb5d !important;
+  color: #fff !important;
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 8px 20px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  margin-top: 8px !important;
+}
+
+.cfs-spotlight-submit input[type="submit"]:hover {
+  background: #239b4b !important;
 }
 
 .cfs-submit-spotlight-bar {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 999999;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 18px;
+  gap: 14px;
+  min-width: 360px;
+  max-width: 460px;
+  width: 92vw;
+  padding: 10px 14px;
+  border-radius: 12px;
   background: #21252b;
   color: #e6ebf5;
-  border-bottom: 1px solid #3a404d;
+  border: 1px solid #3a404d;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 13px;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar {
+  background: #ffffff;
+  color: #1b1f27;
+  border-color: #d0d5dd;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
 }
 
 .cfs-submit-spotlight-bar[hidden] {
   display: none;
 }
 
-.cfs-submit-spotlight-text {
-  font-weight: 500;
+.cfs-submit-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cfs-submit-spotlight-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.cfs-submit-file-badge {
+  font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(97, 175, 239, 0.16);
+  color: #61afef;
+  border: 1px solid rgba(97, 175, 239, 0.35);
+  white-space: nowrap;
 }
 
 .cfs-submit-spotlight-bar .cfs-ghost-btn {
   background: #2c313c;
   color: #e6ebf5;
   border: 1px solid #3a404d;
-  border-radius: 6px;
-  padding: 5px 12px;
-  font-size: 12.5px;
+  border-radius: 7px;
+  padding: 5px 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
+  background: #f0f1f4;
+  color: #1b1f27;
+  border-color: #d0d5dd;
 }
 
 .cfs-submit-spotlight-bar .cfs-ghost-btn:hover {

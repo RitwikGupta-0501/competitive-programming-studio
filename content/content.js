@@ -100,6 +100,7 @@
   let problemSubmissions = [];
   let hiddenCfRows = [];
   let submitOverlayBar = null;
+  let submitBackdrop = null;
 
   function openInPlaceQuickSubmit() {
     if (!quickSubmitForm) return false;
@@ -108,21 +109,34 @@
     unhideRawQuickSubmitFields();
     const box = quickSubmitForm.closest('.sidebox') || quickSubmitForm;
     box.classList.add('cfs-spotlight-submit');
+    document.body.dataset.cfsSubmitTheme = settings.theme === 'light' ? 'light' : 'dark';
     document.body.classList.add('cf-studio-submit-open');
 
+    if (!submitBackdrop) {
+      submitBackdrop = createEl('div', 'cfs-submit-backdrop');
+      submitBackdrop.addEventListener('click', closeInPlaceQuickSubmit);
+      document.body.appendChild(submitBackdrop);
+    }
+    submitBackdrop.hidden = false;
+
+    const fileName = getFileNameForLang(currentLangKey);
     if (!submitOverlayBar) {
       submitOverlayBar = createEl('div', 'cfs-submit-spotlight-bar');
-      const label = createEl('span', 'cfs-submit-spotlight-text', `Code attached (${getFileNameForLang(currentLangKey)}). Complete verification and click Submit.`);
+      const left = createEl('div', 'cfs-submit-bar-left');
+      left.appendChild(createCodeforcesLogo());
+      left.appendChild(createEl('span', 'cfs-submit-spotlight-title', `Submit ${problemInfo.problemKey}`));
+      left.appendChild(createEl('span', 'cfs-submit-file-badge', fileName));
+
       const backBtn = createEl('button', 'cfs-ghost-btn', '← Back to Editor');
       backBtn.type = 'button';
       backBtn.addEventListener('click', closeInPlaceQuickSubmit);
-      submitOverlayBar.append(label, backBtn);
+      submitOverlayBar.append(left, backBtn);
       document.body.appendChild(submitOverlayBar);
     } else {
-      const txt = submitOverlayBar.querySelector('.cfs-submit-spotlight-text');
-      if (txt) {
-        txt.textContent = `Code attached (${getFileNameForLang(currentLangKey)}). Complete verification and click Submit.`;
-      }
+      const title = submitOverlayBar.querySelector('.cfs-submit-spotlight-title');
+      if (title) title.textContent = `Submit ${problemInfo.problemKey}`;
+      const badge = submitOverlayBar.querySelector('.cfs-submit-file-badge');
+      if (badge) badge.textContent = fileName;
       submitOverlayBar.hidden = false;
     }
     return true;
@@ -134,6 +148,7 @@
       el.classList.remove('cfs-spotlight-submit');
     });
     if (submitOverlayBar) submitOverlayBar.hidden = true;
+    if (submitBackdrop) submitBackdrop.hidden = true;
   }
 
   function hideRawQuickSubmitFields() {
