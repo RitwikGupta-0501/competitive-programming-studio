@@ -53,6 +53,7 @@
     enabled: true,
     theme: 'dark',
     defaultLanguageId: '91',
+    defaultLanguageByPlatform: {},
     showTags: false,
     layout: 'problem-left',
     problemPaneWidth: 46,
@@ -1294,21 +1295,66 @@
 
     // Editor toolbar
     const editorToolbar = createEl('div', 'cfs-editor-toolbar');
+    const populateLangOptions = (langs) => {
+      langSelect.replaceChildren();
+      for (const lang of langs) {
+        const opt = createEl('option', '', lang.label);
+        opt.value = lang.id;
+        langSelect.appendChild(opt);
+      }
+    };
+
+    const pickPreferredLanguage = (langs, preferredId) => {
+      if (preferredId && langs.some((l) => String(l.id) === String(preferredId))) {
+        return String(preferredId);
+      }
+      // On AtCoder, if no exact ID match (e.g. contest uses newer 6xxx IDs), prefer the language matching the saved key
+      const targetKey = resolveLangKey(preferredId || '', '');
+      const keyMatch = langs.find((l) => resolveLangKey(l.id, l.label) === targetKey);
+      if (keyMatch) return String(keyMatch.id);
+      const pageSelected = langs.find((l) => l.selected);
+      return pageSelected ? String(pageSelected.id) : String(langs[0]?.id || '');
+    };
+
     const languages = runner.getLanguagesFromPage(document);
     langSelect = createEl('select', 'cfs-lang-select');
-    for (const lang of languages) {
-      const opt = createEl('option', '', lang.label);
-      opt.value = lang.id;
-      langSelect.appendChild(opt);
-    }
+    populateLangOptions(languages);
 
-    const desiredLang = draft?.languageId || settings.defaultLanguageId;
-    if (Array.from(langSelect.options).some((o) => o.value === String(desiredLang))) {
-      langSelect.value = String(desiredLang);
-    }
+    const savedPlatformLang = settings.defaultLanguageByPlatform?.[PLATFORM];
+    const desiredLang = draft?.languageId || savedPlatformLang || (!isAtCoder ? settings.defaultLanguageId : '');
+    const pickedInitial = pickPreferredLanguage(languages, desiredLang);
+    if (pickedInitial) langSelect.value = pickedInitial;
 
     const getSelectedLangLabel = () => langSelect.options?.[langSelect.selectedIndex]?.textContent || '';
     currentLangKey = resolveLangKey(langSelect.value, getSelectedLangLabel());
+
+    if (isAtCoder && typeof runner.fetchLanguagesFromSubmitPage === 'function') {
+      runner.fetchLanguagesFromSubmitPage(problemInfo.contestId).then((liveLangs) => {
+        if (!liveLangs || liveLangs.length === 0 || !langSelect) return;
+        const prevKey = currentLangKey;
+        const prevVal = langSelect.value;
+        populateLangOptions(liveLangs);
+        const preferred =
+          draft?.languageId ||
+          settings.defaultLanguageByPlatform?.[PLATFORM] ||
+          prevVal;
+        let nextVal = pickPreferredLanguage(liveLangs, preferred);
+        if (!liveLangs.some((l) => String(l.id) === nextVal)) {
+          const sameKey = liveLangs.find((l) => resolveLangKey(l.id, l.label) === prevKey);
+          nextVal = sameKey ? String(sameKey.id) : String(liveLangs[0].id);
+        }
+        langSelect.value = nextVal;
+        const nextLabel = getSelectedLangLabel();
+        const nextKey = resolveLangKey(nextVal, nextLabel);
+        if (nextKey !== prevKey) {
+          currentLangKey = nextKey;
+          if (codeEditor && !dirtyByLang[nextKey]) {
+            codeEditor.setLanguage(nextKey, settings);
+            setEditorValue(getStarterTemplate(nextVal, nextLabel));
+          }
+        }
+      }).catch(() => {});
+    }
 
     langSelect.addEventListener('change', async () => {
       // Only persist the previous buffer if the user actually modified it
@@ -1329,7 +1375,14 @@
         setEditorValue(nextDoc);
       }
 
-      await saveSettings({ defaultLanguageId: langSelect.value });
+      const nextByPlatform = {
+        ...(settings.defaultLanguageByPlatform || {}),
+        [PLATFORM]: langSelect.value
+      };
+      const patch = isAtCoder
+        ? { defaultLanguageByPlatform: nextByPlatform }
+        : { defaultLanguageId: langSelect.value, defaultLanguageByPlatform: nextByPlatform };
+      await saveSettings(patch);
       await saveDraft(false);
     });
 
@@ -1979,6 +2032,12 @@
     };
     renderBottomPanel();
 
+    let prevAcSubId = null;
+    if (isAtCoder && typeof runner.fetchLatestSubmission === 'function') {
+      const prevSub = await runner.fetchLatestSubmission({ problemInfo });
+      prevAcSubId = prevSub?.id || null;
+    }
+
     const res = await runner.submitSolution({
       problemInfo,
       sourceCode: rawCode,
@@ -2006,16 +2065,81 @@
       kind: 'running',
       title: 'IN QUEUE',
       detail: handle
-        ? `Submitted! Polling ${PLATFORM_NAME} API for verdict...`
+        ? `Submitted! Polling ${PLATFORM_NAME} for verdict...`
         : 'Submitted! Open your submissions page to view the verdict.',
       url: res.redirectUrl || platformMeta?.submissionFallbackUrl(problemInfo) || '#',
       linkLabel: 'View submissions ↗'
     };
     renderBottomPanel();
 
-    if (handle && !isAtCoder) {
-      pollVerdict(handle, 0);
+    if (handle) {
+      if (isAtCoder && typeof runner.fetchLatestSubmission === 'function') {
+        pollAtCoderVerdict(prevAcSubId, 0);
+      } else if (!isAtCoder) {
+        pollVerdict(handle, 0);
+      }
     }
+  }
+
+  async function pollAtCoderVerdict(prevId, attempt) {
+    clearTimeout(pollTimeoutId);
+    if (attempt > 30) return;
+
+    const delays = [700, 900, 1200, 1500, 2000];
+    const sub = await runner.fetchLatestSubmission({ problemInfo });
+    if (sub && sub.id !== prevId) {
+      const verdict = sub.verdict || 'WJ';
+      const isAc = verdict === 'AC';
+      const isDone = !sub.isJudging;
+
+      lastSubmissionState = {
+        kind: isAc ? 'pass' : sub.isJudging ? 'running' : 'fail',
+        title: isAc ? 'ACCEPTED' : sub.isJudging ? 'JUDGING' : verdict,
+        detail: sub.isJudging
+          ? `Running... (${sub.statusText || verdict})`
+          : `Verdict: ${sub.statusText || verdict}`,
+        meta: [sub.time, sub.memory].filter(Boolean).join(' · '),
+        url: sub.url,
+        linkLabel: `Submission #${sub.id} ↗`
+      };
+
+      if (activeBottomTab === 'submission') {
+        renderBottomPanel();
+      }
+
+      if (isDone) {
+        if (isAc) {
+          userProblemStatus = 'solved';
+          renderUserStatusBadge();
+          commitTimerOnAccepted();
+          chrome.runtime.sendMessage({
+            type: 'DB_SET_BOOKMARK',
+            platform: PLATFORM,
+            problemId: problemInfo.problemKey,
+            status: 'solved',
+            bookmarked: isBookmarked
+          }).catch(() => {});
+          chrome.runtime.sendMessage({
+            type: 'GET_PROBLEM_USER_STATUS',
+            platform: PLATFORM,
+            problemId: problemInfo.problemKey,
+            forceRefresh: true
+          }).then((fresh) => {
+            if (fresh?.ok && streakCountEl && typeof fresh.streak === 'number') {
+              streakCountEl.textContent = String(fresh.streak);
+            }
+          }).catch(() => {});
+        } else if (userProblemStatus !== 'solved') {
+          userProblemStatus = 'attempted';
+          renderUserStatusBadge();
+          resumeTimerIfPausedForSubmit();
+        }
+        return;
+      }
+    }
+
+    const waitMs = delays[Math.min(attempt, delays.length - 1)];
+    pollTimeoutId = setTimeout(() => pollAtCoderVerdict(prevId, attempt + 1), waitMs);
   }
 
   async function pollVerdict(handle, attempt) {

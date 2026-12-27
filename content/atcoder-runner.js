@@ -131,6 +131,49 @@
       }));
   }
 
+  async function fetchLanguagesFromSubmitPage(contestId) {
+    if (!contestId) return null;
+    const cacheKey = `cfStudioAcLangs:${contestId}`;
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    try {
+      const res = await fetch(`https://atcoder.jp/contests/${contestId}/submit`, {
+        credentials: 'include'
+      });
+      if (!res.ok || res.url.includes('/login')) return null;
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const select = doc.querySelector('select[name="data.LanguageId"]');
+      if (!select || select.options.length === 0) return null;
+      const langs = Array.from(select.options)
+        .filter((opt) => opt.value)
+        .map((opt) => ({
+          id: opt.value,
+          label: opt.textContent.trim(),
+          selected: opt.selected
+        }));
+      if (langs.length > 0) {
+        try {
+          sessionStorage.setItem(cacheKey, JSON.stringify(langs));
+        } catch {
+          // ignore quota errors
+        }
+        return langs;
+      }
+    } catch {
+      // ignore network errors
+    }
+    return null;
+  }
+
   function normalizeOutput(text) {
     return String(text || '')
       .replace(/\r/g, '')
@@ -214,9 +257,11 @@
         }
       }
 
-      // Poll JSON endpoint strictly for Status === 3 and a fresh Result
-      for (let i = 0; i < 20; i++) {
-        await new Promise((r) => setTimeout(r, 850));
+      // Adaptive polling strictly for Status === 3 and a fresh Result
+      const delays = [350, 450, 550, 700, 900];
+      for (let i = 0; i < 32; i++) {
+        const waitMs = delays[Math.min(i, delays.length - 1)];
+        await new Promise((r) => setTimeout(r, waitMs));
         const pollRes = await fetch(
           `https://atcoder.jp/contests/${info.contestId}/custom_test/json?reload=true`,
           { credentials: 'include' }
@@ -318,6 +363,63 @@
     }
   }
 
+  async function fetchLatestSubmission({ problemInfo }) {
+    if (!problemInfo?.contestId || !problemInfo?.problemKey) return null;
+    try {
+      const url = `https://atcoder.jp/contests/${problemInfo.contestId}/submissions/me`;
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok || res.url.includes('/login')) return null;
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const rows = Array.from(doc.querySelectorAll('table tbody tr'));
+      const taskHrefSuffix = `/tasks/${problemInfo.problemKey}`;
+
+      for (const row of rows) {
+        const taskLink = row.querySelector(`a[href$="${taskHrefSuffix}"]`);
+        if (!taskLink) continue;
+
+        const subLink = row.querySelector('a[href*="/submissions/"]');
+        const subHref = subLink?.getAttribute('href') || '';
+        const idMatch = subHref.match(/\/submissions\/(\d+)/);
+        const id = idMatch ? idMatch[1] : null;
+        if (!id) continue;
+
+        const statusCell = row.querySelector('td.text-center, td .label')?.closest('td') || row.querySelectorAll('td')[6];
+        const statusText = (statusCell?.textContent || '').replace(/\s+/g, ' ').trim();
+        const labelEl = row.querySelector('.label');
+        const labelText = (labelEl?.textContent || '').trim();
+        const verdict = labelText || statusText || 'WJ';
+
+        const isJudging =
+          /^(WJ|WR|\d+\/\d+)$/i.test(verdict) ||
+          /WJ|WR|judg/i.test(statusText) ||
+          /\d+\s*\/\s*\d+/.test(statusText);
+
+        let time = '';
+        let memory = '';
+        const tds = Array.from(row.querySelectorAll('td'));
+        for (const td of tds) {
+          const t = td.textContent.trim();
+          if (!time && /^\d+\s*ms$/i.test(t)) time = t;
+          else if (!memory && /^\d+\s*KB$/i.test(t)) memory = t;
+        }
+
+        return {
+          id,
+          verdict,
+          statusText: statusText || verdict,
+          isJudging,
+          time,
+          memory,
+          url: `https://atcoder.jp/contests/${problemInfo.contestId}/submissions/${id}`
+        };
+      }
+    } catch {
+      // ignore transient network errors
+    }
+    return null;
+  }
+
   window.CFStudioAtCoderRunner = {
     DEFAULT_LANGUAGES,
     parseProblemInfoFromUrl,
@@ -325,8 +427,10 @@
     parseSampleTests,
     parseDomDetails,
     getLanguagesFromPage,
+    fetchLanguagesFromSubmitPage,
     normalizeOutput,
     runCustomTest,
-    submitSolution
+    submitSolution,
+    fetchLatestSubmission
   };
 })();
