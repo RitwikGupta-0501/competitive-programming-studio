@@ -103,8 +103,8 @@
   function hideRawQuickSubmitFields() {
     if (!quickSubmitForm) return;
     hiddenCfRows = [];
-    // Hide only the redundant language / file-upload / native submit rows,
-    // leaving the real Turnstile widget 100% visible & interactive.
+    // Hide only the redundant language / file-upload / native submit inputs,
+    // NEVER hiding any row/container that holds the Turnstile widget or an iframe.
     const selectors = [
       'select[name="programTypeId"]',
       'input[type="file"][name="sourceFile"]',
@@ -115,9 +115,13 @@
       const el = quickSubmitForm.querySelector(sel);
       if (!el) continue;
       const row = el.closest('tr') || el.closest('.field') || el;
-      if (row && !hiddenCfRows.includes(row)) {
-        row.classList.add('cfs-hidden-cf-row');
-        hiddenCfRows.push(row);
+      const containsTurnstile =
+        row !== el &&
+        Boolean(row.querySelector('.cf-turnstile, [class*="turnstile"], iframe, [data-sitekey]'));
+      const target = containsTurnstile ? el : row;
+      if (target && !hiddenCfRows.includes(target)) {
+        target.classList.add('cfs-hidden-cf-row');
+        hiddenCfRows.push(target);
       }
     }
   }
@@ -1583,6 +1587,19 @@
         )
       );
       box.appendChild(quickSubmitForm);
+
+      const hasTurnstile = Boolean(
+        quickSubmitForm.querySelector('.cf-turnstile, [class*="turnstile"], iframe, [data-sitekey]')
+      );
+      if (!hasTurnstile) {
+        const nativeUrl = `${platformMeta?.homeUrl || 'https://codeforces.com/'}${problemInfo.submitUrl.replace(/^\//, '')}`;
+        const note = createEl('p', 'cfs-muted', 'No verification widget detected inside the Quick Submit form on this page.');
+        const link = createEl('a', 'cfs-inline-link', `Open ${PLATFORM_NAME} Submit Page ↗`);
+        link.href = nativeUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        box.append(note, link);
+      }
 
       const confirmBtn = createEl('button', 'cfs-confirm-submit-btn', 'Confirm & Submit');
       confirmBtn.type = 'button';
