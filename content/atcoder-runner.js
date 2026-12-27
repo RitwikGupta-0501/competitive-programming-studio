@@ -160,6 +160,23 @@
     }
 
     try {
+      // Snapshot previous Custom Test result so back-to-back sample runs don't read stale output
+      let prevId = null;
+      let prevTs = null;
+      try {
+        const prevRes = await fetch(
+          `https://atcoder.jp/contests/${info.contestId}/custom_test/json?reload=true`,
+          { credentials: 'include' }
+        );
+        if (prevRes.ok) {
+          const prevJson = await prevRes.json().catch(() => null);
+          prevId = prevJson?.Result?.Id ?? null;
+          prevTs = prevJson?.Result?.TimeStamp ?? null;
+        }
+      } catch {
+        // ignore snapshot failure
+      }
+
       const submitBody = new URLSearchParams({
         'data.LanguageId': String(programTypeId),
         sourceCode,
@@ -182,18 +199,40 @@
         };
       }
 
-      // Poll JSON endpoint briefly until execution completes
-      for (let i = 0; i < 15; i++) {
-        await new Promise((r) => setTimeout(r, 900));
+      const postText = (await postRes.text()).trim();
+      if (postText && postText !== '""' && postText !== '{}') {
+        // AtCoder returns an empty JSON string or "{}" on success; non-empty text may be an error message
+        let maybeErr = '';
+        try {
+          const parsed = JSON.parse(postText);
+          if (typeof parsed === 'string' && parsed.trim()) maybeErr = parsed.trim();
+        } catch {
+          // non-JSON response
+        }
+        if (maybeErr) {
+          return { ok: false, fallbackUrl, error: maybeErr };
+        }
+      }
+
+      // Poll JSON endpoint strictly for Status === 3 and a fresh Result
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 850));
         const pollRes = await fetch(
           `https://atcoder.jp/contests/${info.contestId}/custom_test/json?reload=true`,
           { credentials: 'include' }
         );
         if (!pollRes.ok) continue;
         const json = await pollRes.json().catch(() => null);
-        if (!json) continue;
-        const status = json.Result?.Status;
-        if (status === 3 || (json.Result && json.Result.ExitCode !== undefined)) {
+        if (!json || !json.Result) continue;
+
+        const status = json.Result.Status;
+        const curId = json.Result.Id ?? null;
+        const curTs = json.Result.TimeStamp ?? null;
+        const isStale =
+          (prevId !== null && curId !== null && curId === prevId) ||
+          (prevId === null && prevTs !== null && curTs !== null && curTs === prevTs);
+
+        if (status === 3 && !isStale) {
           const stderr = json.Stderr || '';
           const stdout = json.Stdout || '';
           if (stderr && !stdout) {
@@ -201,10 +240,10 @@
               ok: false,
               fallbackUrl,
               error: stderr.trim(),
-              verdict: `Exit ${json.Result?.ExitCode ?? 'err'}`
+              verdict: `Exit ${json.Result.ExitCode ?? 'err'}`
             };
           }
-          const timeMs = json.Result?.TimeConsumption;
+          const timeMs = json.Result.TimeConsumption;
           return {
             ok: true,
             output: normalizeOutput(stdout),
@@ -255,6 +294,21 @@
       if (!res.ok) {
         return { ok: false, fallbackUrl, error: `Submit returned HTTP ${res.status}.` };
       }
+
+      // AtCoder redirects to /submissions/me on success; HTTP 200 with .alert-danger means validation failed
+      if (!res.url.includes('/submissions/me')) {
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const alertEl = doc.querySelector('.alert-danger');
+        if (alertEl?.textContent?.trim()) {
+          return {
+            ok: false,
+            fallbackUrl,
+            error: alertEl.textContent.trim().replace(/\s+/g, ' ')
+          };
+        }
+      }
+
       return {
         ok: true,
         redirectUrl: `https://atcoder.jp/contests/${problemInfo.contestId}/submissions/me`
