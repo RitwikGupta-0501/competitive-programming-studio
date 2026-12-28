@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = {
   problemPaneWidth: 46,
   fontSize: 13.5,
   tabSize: 4,
+  statementFont: 'sans',
   editorAutocomplete: true,
   editorCloseBrackets: true,
   editorBracketMatching: true,
@@ -53,7 +54,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const elEnabled = document.getElementById('opt-enabled');
   const elShowTags = document.getElementById('opt-show-tags');
-  const elTheme = document.getElementById('opt-theme');
+  const elStatementFont = document.getElementById('opt-statement-font');
+  const elThemeCardsGrid = document.getElementById('theme-cards-grid');
+  const elSettingsNav = document.getElementById('settings-nav');
   const elImportThemeBtn = document.getElementById('btn-import-theme');
   const elExportThemeBtn = document.getElementById('btn-export-theme');
   const elImportThemeFile = document.getElementById('input-import-theme');
@@ -149,33 +152,85 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function renderThemeSelect() {
-    if (!themesApi || !elTheme) return;
-    elTheme.replaceChildren();
-    const darkGroup = document.createElement('optgroup');
-    darkGroup.label = 'Dark Themes';
-    const lightGroup = document.createElement('optgroup');
-    lightGroup.label = 'Light Themes';
-    for (const t of themesApi.BUILTIN_THEMES) {
-      const opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = t.name;
-      (t.mode === 'light' ? lightGroup : darkGroup).appendChild(opt);
-    }
-    elTheme.append(darkGroup, lightGroup);
+    renderThemeCards();
+  }
 
-    if (customThemes.length > 0) {
-      const customGroup = document.createElement('optgroup');
-      customGroup.label = 'Custom Themes';
-      for (const t of customThemes) {
-        const opt = document.createElement('option');
-        opt.value = t.id;
-        opt.textContent = `${t.name} (${t.mode})`;
-        customGroup.appendChild(opt);
+  function renderThemeCards() {
+    if (!themesApi || !elThemeCardsGrid) return;
+    elThemeCardsGrid.replaceChildren();
+    const activeId = themesApi.resolveTheme(settings.theme, customThemes).id;
+    for (const t of [...themesApi.BUILTIN_THEMES, ...customThemes]) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `theme-card${t.id === activeId ? ' is-active' : ''}`;
+      card.dataset.themeId = t.id;
+
+      const preview = document.createElement('div');
+      preview.className = 'theme-preview';
+      preview.style.background = t.colors?.bg || '#282c34';
+
+      const gutter = document.createElement('div');
+      gutter.className = 'theme-preview-gutter';
+      gutter.style.background = t.colors?.surface || '#21252b';
+
+      const body = document.createElement('div');
+      body.className = 'theme-preview-body';
+      const lineSpecs = [
+        ['68%', t.syntax?.keyword || t.colors?.accent || '#c678dd'],
+        ['88%', t.syntax?.fn || t.colors?.accent || '#61afef'],
+        ['52%', t.syntax?.str || t.colors?.green || '#98c379']
+      ];
+      for (const [w, color] of lineSpecs) {
+        const line = document.createElement('div');
+        line.className = 'theme-preview-line';
+        line.style.width = w;
+        line.style.background = color;
+        body.appendChild(line);
       }
-      elTheme.appendChild(customGroup);
+      preview.append(gutter, body);
+
+      const meta = document.createElement('div');
+      meta.className = 'theme-card-meta';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'theme-card-name';
+      nameSpan.textContent = t.name;
+      const modeSpan = document.createElement('span');
+      modeSpan.className = 'theme-card-mode';
+      modeSpan.textContent = t.mode;
+      meta.append(nameSpan, modeSpan);
+
+      card.append(preview, meta);
+      card.addEventListener('click', async () => {
+        await save({ theme: t.id });
+        renderThemeCards();
+        renderCustomThemesList();
+      });
+      elThemeCardsGrid.appendChild(card);
     }
-    const activeObj = themesApi.resolveTheme(settings.theme, customThemes);
-    elTheme.value = activeObj.id;
+  }
+
+  // Sidebar navigation with hash deep-linking
+  if (elSettingsNav) {
+    const panels = Array.from(document.querySelectorAll('.settings-panels .panel'));
+    const navButtons = Array.from(elSettingsNav.querySelectorAll('.nav-item'));
+    const activateSection = (sectionId) => {
+      const target = panels.some((p) => p.dataset.panel === sectionId) ? sectionId : 'appearance';
+      for (const btn of navButtons) {
+        btn.classList.toggle('is-active', btn.dataset.section === target);
+      }
+      for (const p of panels) {
+        p.hidden = p.dataset.panel !== target;
+      }
+    };
+    elSettingsNav.addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-item');
+      if (!btn) return;
+      const section = btn.dataset.section;
+      activateSection(section);
+      history.replaceState(null, '', `#${section}`);
+    });
+    const initialHash = window.location.hash.replace(/^#/, '');
+    activateSection(initialHash || 'appearance');
   }
 
   function downloadThemeJson(themeObj) {
@@ -313,7 +368,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   applyTheme(settings.theme);
   elEnabled.checked = settings.enabled;
   elShowTags.checked = settings.showTags;
-  elTheme.value = themesApi ? themesApi.resolveTheme(settings.theme, customThemes).id : settings.theme;
   elFontSize.value = String(settings.fontSize);
   elTabSize.value = String(settings.tabSize);
   elLayout.value = settings.layout;
@@ -455,10 +509,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Event listeners
   elEnabled.addEventListener('change', () => save({ enabled: elEnabled.checked }));
   elShowTags.addEventListener('change', () => save({ showTags: elShowTags.checked }));
-  elTheme.addEventListener('change', async () => {
-    await save({ theme: elTheme.value });
-    renderCustomThemesList();
-  });
+  if (elStatementFont) {
+    elStatementFont.value = settings.statementFont === 'serif' ? 'serif' : 'sans';
+    elStatementFont.addEventListener('change', () => {
+      save({ statementFont: elStatementFont.value === 'serif' ? 'serif' : 'sans' });
+    });
+  }
 
   elExportThemeBtn.addEventListener('click', () => {
     if (!themesApi) return;

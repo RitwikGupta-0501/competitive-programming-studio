@@ -4,9 +4,9 @@
 
 (() => {
   const DB_NAME = 'cf-studio-db';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
 
-  const USER_STORES = ['notes', 'drafts', 'bookmarks', 'timeSpent', 'templates', 'themes'];
+  const USER_STORES = ['notes', 'drafts', 'bookmarks', 'timeSpent', 'templates', 'themes', 'customTests'];
   const CACHE_STORES = ['problems', 'submissions', 'ratings'];
 
   let dbPromise = null;
@@ -45,6 +45,10 @@
         }
         if (!db.objectStoreNames.contains('themes')) {
           db.createObjectStore('themes', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('customTests')) {
+          const s = db.createObjectStore('customTests', { keyPath: 'id' });
+          s.createIndex('platform', 'platform', { unique: false });
         }
 
         // --- Rebuildable API cache stores ---

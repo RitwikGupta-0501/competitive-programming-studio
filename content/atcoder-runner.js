@@ -175,6 +175,7 @@
   }
 
   function normalizeOutput(text) {
+    if (window.CFStudioUtils?.normalizeOutput) return window.CFStudioUtils.normalizeOutput(text);
     return String(text || '')
       .replace(/\r/g, '')
       .split('\n')

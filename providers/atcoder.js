@@ -3,6 +3,7 @@
 
 (() => {
   const API_BASE = 'https://kenkoooo.com/atcoder';
+  const Utils = globalThis.CFStudioUtils;
 
   function mapAtCoderVerdict(result) {
     if (result === 'AC') return 'OK';
@@ -21,6 +22,7 @@
   }
 
   function toLocalDateKey(unixSeconds) {
+    if (Utils?.toLocalDateKey) return Utils.toLocalDateKey(unixSeconds);
     const d = new Date(unixSeconds * 1000);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -29,46 +31,8 @@
   }
 
   function computeStreaks(dailyActivity) {
-    const days = Object.keys(dailyActivity).sort();
-    if (days.length === 0) return { currentStreak: 0, longestStreak: 0 };
-
-    let longest = 1;
-    let run = 1;
-    for (let i = 1; i < days.length; i++) {
-      const prev = new Date(`${days[i - 1]}T00:00:00`).getTime();
-      const curr = new Date(`${days[i]}T00:00:00`).getTime();
-      const diffDays = Math.round((curr - prev) / 86400000);
-      if (diffDays === 1) {
-        run += 1;
-        if (run > longest) longest = run;
-      } else if (diffDays > 1) {
-        run = 1;
-      }
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayKey = toLocalDateKey(Math.floor(today.getTime() / 1000));
-    const yesterdayKey = toLocalDateKey(Math.floor((today.getTime() - 86400000) / 1000));
-
-    let current = 0;
-    let cursor = dailyActivity[todayKey]
-      ? new Date(today.getTime())
-      : dailyActivity[yesterdayKey]
-        ? new Date(today.getTime() - 86400000)
-        : null;
-
-    while (cursor) {
-      const k = toLocalDateKey(Math.floor(cursor.getTime() / 1000));
-      if (dailyActivity[k]) {
-        current += 1;
-        cursor = new Date(cursor.getTime() - 86400000);
-      } else {
-        break;
-      }
-    }
-
-    return { currentStreak: current, longestStreak: longest };
+    if (Utils?.computeStreaks) return Utils.computeStreaks(dailyActivity);
+    return { currentStreak: 0, longestStreak: 0 };
   }
 
   function getAtCoderRank(rating) {
@@ -118,13 +82,19 @@
 
     const solvedSet = new Set();
     const seenSet = new Set();
+    const solvedAtById = {};
     const verdicts = {};
     const languages = {};
     const solvedByRating = {};
     const dailySolvedSets = {};
 
+    // Sort newest-first so subRecords retains the most recent 3,000 submissions
+    const sortedSubs = rawSubs
+      .slice()
+      .sort((a, b) => (b.epoch_second || 0) - (a.epoch_second || 0));
+
     const subRecords = [];
-    for (const sub of rawSubs) {
+    for (const sub of sortedSubs) {
       if (!sub.problem_id) continue;
       const key = `atcoder:${sub.problem_id}`;
       const verdict = mapAtCoderVerdict(sub.result);
@@ -145,6 +115,9 @@
           solvedByRating[rb] = (solvedByRating[rb] || 0) + 1;
         }
         if (sub.epoch_second) {
+          if (!solvedAtById[key] || sub.epoch_second > solvedAtById[key]) {
+            solvedAtById[key] = sub.epoch_second;
+          }
           const dayKey = toLocalDateKey(sub.epoch_second);
           if (!dailySolvedSets[dayKey]) dailySolvedSets[dayKey] = new Set();
           dailySolvedSets[dayKey].add(key);
@@ -193,6 +166,7 @@
         solvedCount: solvedSet.size,
         attemptedCount: attemptedProblemIds.length,
         solvedProblemIds: Array.from(solvedSet),
+        solvedAtById,
         attemptedProblemIds,
         verdicts,
         languages,

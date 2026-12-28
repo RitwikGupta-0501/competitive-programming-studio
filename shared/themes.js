@@ -489,10 +489,14 @@
     };
 
     if (variant === 'companion') {
+      const cGlass = hexToRgba(c.surface, isLight ? 0.82 : 0.76) || c.surface;
+      const cBorderSubtle = hexToRgba(c.border, isLight ? 0.55 : 0.45) || c.border;
       set('--c-bg', c.surface);
+      set('--c-glass', cGlass);
       set('--c-elev', c.surfaceElev);
       set('--c-hover', c.surfaceHover);
       set('--c-border', c.border);
+      set('--c-border-subtle', cBorderSubtle);
       set('--c-text', c.text);
       set('--c-strong', c.textStrong);
       set('--c-accent', c.accent);
@@ -505,12 +509,18 @@
     const accentBorder = hexToRgba(c.accent, isLight ? 0.4 : 0.45) || 'rgba(97, 175, 239, 0.45)';
     const accentHover = hexToRgba(c.accent, isLight ? 0.18 : 0.24) || 'rgba(97, 175, 239, 0.24)';
     const selection = hexToRgba(c.accent, isLight ? 0.2 : 0.26) || 'rgba(97, 175, 239, 0.26)';
+    const glassBg = hexToRgba(c.surface, isLight ? 0.84 : 0.78) || c.surface;
+    const borderSubtle = hexToRgba(c.border, isLight ? 0.55 : 0.45) || c.border;
+    const surfaceFrame = isLight ? c.surfaceElev : (c.statementCode || c.surface);
 
     set('--bg', c.bg);
     set('--surface', c.surface);
+    set('--surface-frame', surfaceFrame);
     set('--surface-elev', c.surfaceElev);
     set('--surface-hover', c.surfaceHover);
     set('--border', c.border);
+    set('--border-subtle', borderSubtle);
+    set('--glass-bg', glassBg);
     set('--text', c.text);
     set('--text-strong', c.textStrong);
     set('--text-muted', c.textMuted);

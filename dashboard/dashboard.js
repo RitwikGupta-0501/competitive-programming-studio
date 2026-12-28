@@ -49,9 +49,89 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnSync = document.getElementById('btn-sync');
   const btnSettings = document.getElementById('btn-open-settings');
   const filtersEl = document.getElementById('table-filters');
+  const searchInput = document.getElementById('table-search');
+  const paginationEl = document.getElementById('table-pagination');
+  const pageInfoEl = document.getElementById('page-info');
+  const pagePrevBtn = document.getElementById('page-prev');
+  const pageNextBtn = document.getElementById('page-next');
   const timeModeTabs = document.getElementById('time-mode-tabs');
   const recRatingFilter = document.getElementById('rec-rating-filter');
   const platformTabs = document.getElementById('platform-tabs');
+  const brandLogoEl = document.getElementById('brand-logo');
+  const activeFilterChip = document.getElementById('active-filter-chip');
+
+  const PAGE_SIZE = 25;
+  let searchQuery = '';
+  let currentPage = 1;
+  let activeCrossFilter = null; // { type: 'date' | 'rating' | 'tag', value: string | number }
+  const expandedNoteIds = new Set();
+
+  function updateBrandLogo(platformId) {
+    if (!brandLogoEl) return;
+    brandLogoEl.replaceChildren();
+    if (platformId === 'atcoder') {
+      const span = el('span', 'brand-logo-code', 'AC');
+      span.style.color = '#9ca3af';
+      brandLogoEl.appendChild(span);
+      brandLogoEl.title = 'AtCoder';
+      return;
+    }
+    if (platformId === 'codechef') {
+      const span = el('span', 'brand-logo-code', 'CC');
+      span.style.color = '#b47c4b';
+      brandLogoEl.appendChild(span);
+      brandLogoEl.title = 'CodeChef';
+      return;
+    }
+    const svg = svgEl('svg', { viewBox: '0 0 24 24', width: 20, height: 20 });
+    svg.appendChild(svgEl('rect', { x: 2, y: 8, width: 5, height: 14, rx: 1.4, fill: '#F4C10F' }));
+    svg.appendChild(svgEl('rect', { x: 9.5, y: 2, width: 5, height: 20, rx: 1.4, fill: '#1F8ACB' }));
+    svg.appendChild(svgEl('rect', { x: 17, y: 11, width: 5, height: 11, rx: 1.4, fill: '#D92B2B' }));
+    brandLogoEl.appendChild(svg);
+    brandLogoEl.title = platformId === 'all' ? 'All Platforms' : 'Codeforces';
+  }
+
+  function updateCrossFilterChip() {
+    if (!activeFilterChip) return;
+    if (!activeCrossFilter) {
+      activeFilterChip.hidden = true;
+      activeFilterChip.textContent = '';
+      return;
+    }
+    const label =
+      activeCrossFilter.type === 'date'
+        ? `Date: ${activeCrossFilter.value} ×`
+        : activeCrossFilter.type === 'rating'
+          ? `Rating: ${activeCrossFilter.value} ×`
+          : `Tag: ${activeCrossFilter.value} ×`;
+    activeFilterChip.textContent = label;
+    activeFilterChip.hidden = false;
+  }
+
+  function setCrossFilter(next) {
+    if (
+      activeCrossFilter &&
+      next &&
+      activeCrossFilter.type === next.type &&
+      String(activeCrossFilter.value) === String(next.value)
+    ) {
+      activeCrossFilter = null;
+    } else {
+      activeCrossFilter = next;
+    }
+    currentPage = 1;
+    updateCrossFilterChip();
+    renderProblemsTable();
+    if (currentAnalytics) {
+      renderHeatmap(currentAnalytics.dailyActivity || {});
+      renderRatingBars(currentAnalytics.solvedByRating || {});
+      renderTagsList(currentAnalytics.solvedByTag || {}, currentAnalytics.attemptsByTag || {});
+    }
+  }
+
+  if (activeFilterChip) {
+    activeFilterChip.addEventListener('click', () => setCrossFilter(null));
+  }
 
   let dashTabIndicator = null;
   function updatePlatformTabIndicator() {
@@ -98,16 +178,35 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   btnSettings.addEventListener('click', () => {
-    chrome.runtime.openOptionsPage();
+    chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
   });
 
   filtersEl.addEventListener('click', (e) => {
     const btn = e.target.closest('.tab-btn');
     if (!btn) return;
     activeFilter = btn.dataset.filter || 'all';
+    currentPage = 1;
     for (const t of filtersEl.querySelectorAll('.tab-btn')) {
       t.classList.toggle('is-active', t === btn);
     }
+    renderProblemsTable();
+  });
+
+  searchInput?.addEventListener('input', () => {
+    searchQuery = searchInput.value.trim().toLowerCase();
+    currentPage = 1;
+    renderProblemsTable();
+  });
+
+  pagePrevBtn?.addEventListener('click', () => {
+    if (currentPage > 1) {
+      currentPage -= 1;
+      renderProblemsTable();
+    }
+  });
+
+  pageNextBtn?.addEventListener('click', () => {
+    currentPage += 1;
     renderProblemsTable();
   });
 
@@ -130,6 +229,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     for (const t of platformTabs.querySelectorAll('.tab-btn')) {
       t.classList.toggle('is-active', t === btn);
     }
+    updateBrandLogo(activePlatform);
+    activeCrossFilter = null;
+    currentPage = 1;
+    updateCrossFilterChip();
     selectPlatformView();
   });
 
@@ -216,9 +319,61 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function getScopedTimeSpent() {
+    if (activePlatform === 'all') return userData.timeSpent;
+    return userData.timeSpent.filter((t) => (t.platform || 'codeforces') === activePlatform);
+  }
+
   function renderLocalOnlyStats() {
-    const totalSec = userData.timeSpent.reduce((acc, t) => acc + (Number(t.elapsedSec) || 0), 0);
+    const activeMeta = activePlatform !== 'all' ? platformsApi?.getPlatform(activePlatform) : null;
+    const avatar = document.getElementById('profile-avatar');
+    avatar.removeAttribute('src');
+    avatar.hidden = true;
+
+    const handleEl = document.getElementById('profile-handle');
+    handleEl.textContent = 'Not connected';
+    handleEl.style.color = '';
+
+    const rankEl = document.getElementById('profile-rank');
+    rankEl.textContent = activeMeta?.name || 'All Platforms';
+    rankEl.style.color = '';
+
+    document.getElementById('profile-meta').textContent =
+      activeMeta?.connectPrompt || 'Connect a platform in Settings to sync your analytics.';
+
+    for (const id of ['stat-rating', 'stat-max-rating', 'stat-contrib', 'stat-updated']) {
+      const node = document.getElementById(id);
+      node.textContent = '—';
+      node.style.color = '';
+    }
+
+    const totalSec = getScopedTimeSpent().reduce((acc, t) => acc + (Number(t.elapsedSec) || 0), 0);
+    document.getElementById('kpi-solved').textContent = '—';
+    document.getElementById('kpi-attempted').textContent = '—';
+    document.getElementById('kpi-streak').textContent = '—';
+    document.getElementById('kpi-longest').textContent = '—';
     document.getElementById('kpi-time').textContent = formatDuration(totalSec);
+    document.getElementById('kpi-subs').textContent = '—';
+
+    const emptyMsg = activeMeta
+      ? `Connect ${activeMeta.name} in Settings to view this chart.`
+      : 'Connect a platform in Settings to view this chart.';
+    const clearWithEmpty = (id, msg = emptyMsg) => {
+      const c = document.getElementById(id);
+      if (c) {
+        c.replaceChildren(el('p', 'empty-msg', msg));
+      }
+    };
+
+    clearWithEmpty('heatmap-container');
+    document.getElementById('heatmap-summary').textContent = '';
+    clearWithEmpty('rating-chart');
+    document.getElementById('rating-summary').textContent = '';
+    clearWithEmpty('rating-bars');
+    clearWithEmpty('tags-list');
+    clearWithEmpty('verdict-chart');
+    clearWithEmpty('recommendations-list');
+    renderSolveTimeBars({});
     renderProblemsTable();
   }
 
@@ -253,11 +408,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const ratingEl = document.getElementById('stat-rating');
     ratingEl.textContent = u.rating ?? '—';
-    ratingEl.style.color = ratingColor(u.rating);
+    ratingEl.style.color = ratingColor(u.rating, a.platform);
 
     const maxEl = document.getElementById('stat-max-rating');
     maxEl.textContent = u.maxRating ?? '—';
-    maxEl.style.color = ratingColor(u.maxRating);
+    maxEl.style.color = ratingColor(u.maxRating, a.platform);
 
     document.getElementById('stat-contrib').textContent =
       u.contribution !== undefined ? String(u.contribution) : '—';
@@ -265,7 +420,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ? new Date(a.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       : '—';
 
-    const totalSec = userData.timeSpent.reduce((acc, t) => acc + (Number(t.elapsedSec) || 0), 0);
+    const totalSec = getScopedTimeSpent().reduce((acc, t) => acc + (Number(t.elapsedSec) || 0), 0);
     document.getElementById('kpi-solved').textContent = String(a.solvedCount ?? 0);
     document.getElementById('kpi-attempted').textContent = String(a.attemptedCount ?? 0);
     document.getElementById('kpi-streak').textContent = `${a.currentStreak ?? 0}d`;
@@ -327,11 +482,13 @@ document.addEventListener('DOMContentLoaded', async () => {
           width: cell,
           height: cell,
           rx: 2.5,
-          fill: color
+          fill: color,
+          class: `is-clickable${activeCrossFilter?.type === 'date' && activeCrossFilter.value === key ? ' is-selected' : ''}`
         });
         const title = svgEl('title');
-        title.textContent = `${key}: ${count} solved`;
+        title.textContent = `${key}: ${count} solved (click to filter table)`;
         rect.appendChild(title);
+        rect.addEventListener('click', () => setCrossFilter({ type: 'date', value: key }));
         svg.appendChild(rect);
       }
     }
@@ -468,11 +625,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         width: barW.toFixed(1),
         height: Math.max(2, barH).toFixed(1),
         rx: 3,
-        fill: ratingColor(rating)
+        fill: ratingColor(rating, currentAnalytics?.platform || 'codeforces'),
+        class: `is-clickable${activeCrossFilter?.type === 'rating' && Number(activeCrossFilter.value) === rating ? ' is-selected' : ''}`
       });
       const t = svgEl('title');
-      t.textContent = `${rating}: ${count} solved`;
+      t.textContent = `${rating}: ${count} solved (click to filter table)`;
       rect.appendChild(t);
+      rect.addEventListener('click', () => setCrossFilter({ type: 'rating', value: rating }));
       svg.appendChild(rect);
 
       if (entries.length <= 16 || i % 2 === 0) {
@@ -506,7 +665,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const att = attemptsByTag[tag];
       const acPct = att?.attempts ? Math.round((att.accepted / att.attempts) * 100) : null;
 
-      const row = el('div', 'bar-row');
+      const isSelected = activeCrossFilter?.type === 'tag' && activeCrossFilter.value === tag;
+      const row = el('div', `bar-row${isSelected ? ' is-selected' : ''}`);
+      row.title = `Click to filter table by "${tag}"`;
+      row.addEventListener('click', () => setCrossFilter({ type: 'tag', value: tag }));
       row.appendChild(el('span', 'bar-label', tag));
 
       const track = el('div', 'bar-track');
@@ -529,7 +691,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (activeTimeMode === 'topic') {
       const contestByTopic = analytics.avgContestTimeByTopic || {};
       const practiceByTopic = {};
-      for (const t of userData.timeSpent) {
+      for (const t of getScopedTimeSpent()) {
         if (!t.elapsedSec || t.elapsedSec < 10) continue;
         const prob = probMap.get(t.id);
         for (const tag of prob?.tags || []) {
@@ -577,7 +739,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const avgContestTimeByRating = analytics.avgContestTimeByRating || {};
     const practiceBuckets = {};
-    for (const t of userData.timeSpent) {
+    for (const t of getScopedTimeSpent()) {
       if (!t.elapsedSec || t.elapsedSec < 10) continue;
       const prob = probMap.get(t.id);
       if (!prob?.rating) continue;
@@ -618,7 +780,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const track = el('div', 'bar-track');
       const fill = el('div', 'bar-fill');
       fill.style.width = `${Math.max(4, (item.avgSec / maxSec) * 100)}%`;
-      fill.style.background = ratingColor(item.rating);
+      fill.style.background = ratingColor(item.rating, analytics.platform || 'codeforces');
       track.appendChild(fill);
       row.appendChild(track);
 
@@ -658,6 +820,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    let selectedVerdict = null;
+    const segments = [];
+    const legendRows = [];
+
     const size = 160;
     const cx = size / 2;
     const cy = size / 2;
@@ -665,11 +831,56 @@ document.addEventListener('DOMContentLoaded', async () => {
     const circ = 2 * Math.PI * r;
 
     const svg = svgEl('svg', { viewBox: `0 0 ${size} ${size}`, class: 'verdict-donut' });
+
+    const centerText = svgEl('text', {
+      x: cx,
+      y: cy + 2,
+      'text-anchor': 'middle',
+      fill: 'var(--text-strong)',
+      'font-size': 15,
+      'font-weight': 700
+    });
+    const centerSub = svgEl('text', {
+      x: cx,
+      y: cy + 16,
+      'text-anchor': 'middle',
+      fill: 'var(--text-muted)',
+      'font-size': 9.5
+    });
+
+    const applyVerdictSelection = () => {
+      if (!selectedVerdict) {
+        centerText.textContent = String(total);
+        centerSub.textContent = 'total';
+      } else {
+        const pct = Math.round((selectedVerdict.count / total) * 100);
+        centerText.textContent = String(selectedVerdict.count);
+        centerSub.textContent = `${selectedVerdict.short} · ${pct}%`;
+      }
+      for (const { label, node } of segments) {
+        const isSel = selectedVerdict?.label === label;
+        node.classList.toggle('is-selected', isSel);
+        node.classList.toggle('is-dimmed', Boolean(selectedVerdict && !isSel));
+      }
+      for (const { label, node } of legendRows) {
+        const isSel = selectedVerdict?.label === label;
+        node.classList.toggle('is-selected', isSel);
+        node.classList.toggle('is-dimmed', Boolean(selectedVerdict && !isSel));
+      }
+    };
+
+    const toggleVerdict = (g) => {
+      selectedVerdict = selectedVerdict?.label === g.label ? null : g;
+      applyVerdictSelection();
+    };
+
     let offset = 0;
     for (const g of groups) {
       if (g.count <= 0) continue;
       const frac = g.count / total;
       const len = frac * circ;
+      const shortMatch = g.label.match(/\(([^)]+)\)/);
+      const item = { ...g, short: shortMatch ? shortMatch[1] : g.label };
       const seg = svgEl('circle', {
         cx,
         cy,
@@ -679,38 +890,38 @@ document.addEventListener('DOMContentLoaded', async () => {
         'stroke-width': 22,
         'stroke-dasharray': `${len} ${circ - len}`,
         'stroke-dashoffset': String(-offset),
-        transform: `rotate(-90 ${cx} ${cy})`
+        transform: `rotate(-90 ${cx} ${cy})`,
+        class: 'is-clickable'
       });
       const t = svgEl('title');
-      t.textContent = `${g.label}: ${g.count} (${Math.round(frac * 100)}%)`;
+      t.textContent = `${g.label}: ${g.count} (${Math.round(frac * 100)}%) — click to highlight`;
       seg.appendChild(t);
+      seg.addEventListener('click', () => toggleVerdict(item));
+      segments.push({ label: g.label, node: seg });
       svg.appendChild(seg);
       offset += len;
     }
 
-    const centerText = svgEl('text', {
-      x: cx,
-      y: cy + 5,
-      'text-anchor': 'middle',
-      fill: 'var(--text-strong)',
-      'font-size': 15,
-      'font-weight': 700
-    });
-    centerText.textContent = String(total);
-    svg.appendChild(centerText);
+    svg.append(centerText, centerSub);
 
     const legend = el('div', 'verdict-legend');
     for (const g of groups.filter((x) => x.count > 0)) {
       const pct = Math.round((g.count / total) * 100);
+      const shortMatch = g.label.match(/\(([^)]+)\)/);
+      const item = { ...g, short: shortMatch ? shortMatch[1] : g.label };
       const row = el('div', 'verdict-row');
+      row.title = 'Click to highlight slice';
       const name = el('span', 'verdict-name');
       const dot = el('span', 'verdict-dot');
       dot.style.background = g.color;
       name.append(dot, el('span', '', g.label));
       row.append(name, el('span', 'bar-val', `${g.count} (${pct}%)`));
+      row.addEventListener('click', () => toggleVerdict(item));
+      legendRows.push({ label: g.label, node: row });
       legend.appendChild(row);
     }
 
+    applyVerdictSelection();
     container.append(svg, legend);
   }
 
@@ -764,24 +975,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     tbody.replaceChildren();
 
     const solvedSet = new Set(currentAnalytics?.solvedProblemIds || []);
+    const solvedAtById = currentAnalytics?.solvedAtById || {};
     const attemptedSet = new Set(currentAnalytics?.attemptedProblemIds || []);
     const probMap = new Map(userData.problems.map((p) => [p.id, p]));
     const noteMap = new Map(userData.notes.map((n) => [n.id, n]));
     const bmMap = new Map(userData.bookmarks.map((b) => [b.id, b]));
     const timeMap = new Map(userData.timeSpent.map((t) => [t.id, t]));
+    const utils = window.CFStudioUtils;
 
+    // Exclude untouched cached problems so the table stays focused on tracked/solved/attempted problems
     const allKeys = new Set([
       ...bmMap.keys(),
       ...noteMap.keys(),
-      ...timeMap.keys()
+      ...timeMap.keys(),
+      ...solvedSet,
+      ...attemptedSet
     ]);
 
     const rows = Array.from(allKeys).map((id) => {
-      const [platform, rawId] = id.split(':');
+      const { platform, rawId } = utils?.splitProblemKey
+        ? utils.splitProblemKey(id)
+        : { platform: id.split(':')[0] || 'codeforces', rawId: id.slice(id.indexOf(':') + 1) || id };
       const prob = probMap.get(id);
       const bm = bmMap.get(id);
       const note = noteMap.get(id);
       const time = timeMap.get(id);
+      const solvedAtSec = solvedAtById[id] || null;
       const status = solvedSet.has(id) || bm?.status === 'solved'
         ? 'solved'
         : attemptedSet.has(id) || bm?.status === 'attempted'
@@ -794,45 +1013,99 @@ document.addEventListener('DOMContentLoaded', async () => {
         rawId: rawId || id,
         name: prob?.name || '',
         rating: prob?.rating ?? null,
+        tags: Array.isArray(prob?.tags) ? prob.tags : [],
         status,
         bookmarked: Boolean(bm?.bookmarked),
         timeSec: Number(time?.elapsedSec) || 0,
         noteText: (note?.text || '').trim(),
-        updatedAt: Math.max(bm?.updatedAt || 0, note?.updatedAt || 0, time?.updatedAt || 0)
+        solvedAtSec,
+        updatedAt: Math.max(
+          bm?.updatedAt || 0,
+          note?.updatedAt || 0,
+          time?.updatedAt || 0,
+          solvedAtSec ? solvedAtSec * 1000 : 0
+        )
       };
     });
 
     const filtered = rows
       .filter((r) => {
-        if (activeFilter === 'bookmarked') return r.bookmarked;
-        if (activeFilter === 'notes') return r.noteText.length > 0;
-        if (activeFilter === 'solved') return r.status === 'solved';
-        if (activeFilter === 'attempted') return r.status === 'attempted';
+        if (activePlatform !== 'all' && r.platform !== activePlatform) return false;
+        if (activeFilter === 'bookmarked' && !r.bookmarked) return false;
+        if (activeFilter === 'notes' && r.noteText.length === 0) return false;
+        if (activeFilter === 'solved' && r.status !== 'solved') return false;
+        if (activeFilter === 'attempted' && r.status !== 'attempted') return false;
+        if (searchQuery) {
+          const hay = `${r.rawId} ${r.name} ${r.noteText} ${r.tags.join(' ')}`.toLowerCase();
+          if (!hay.includes(searchQuery)) return false;
+        }
+        if (activeCrossFilter) {
+          if (activeCrossFilter.type === 'rating') {
+            return Number(r.rating) === Number(activeCrossFilter.value);
+          }
+          if (activeCrossFilter.type === 'tag') {
+            return r.tags.includes(activeCrossFilter.value);
+          }
+          if (activeCrossFilter.type === 'date') {
+            const targetTsMs = r.solvedAtSec ? r.solvedAtSec * 1000 : r.updatedAt;
+            if (!targetTsMs) return false;
+            const key = utils?.toLocalDateKey
+              ? utils.toLocalDateKey(Math.floor(targetTsMs / 1000))
+              : (() => {
+                  const d = new Date(targetTsMs);
+                  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                })();
+            return key === activeCrossFilter.value;
+          }
+        }
         return true;
       })
       .sort((a, b) => b.updatedAt - a.updatedAt);
 
-    if (filtered.length === 0) {
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    const startIdx = (currentPage - 1) * PAGE_SIZE;
+    const pageRows = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+    if (paginationEl && pageInfoEl && pagePrevBtn && pageNextBtn) {
+      paginationEl.hidden = filtered.length <= PAGE_SIZE;
+      pageInfoEl.textContent = `Showing ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, filtered.length)} of ${filtered.length} (Page ${currentPage}/${totalPages})`;
+      pagePrevBtn.disabled = currentPage <= 1;
+      pageNextBtn.disabled = currentPage >= totalPages;
+    }
+
+    if (pageRows.length === 0) {
       const tr = el('tr');
       const td = el('td', 'empty-msg', 'No tracked problems match this filter yet.');
-      td.colSpan = 5;
+      td.colSpan = 6;
       tr.appendChild(td);
       tbody.appendChild(tr);
       return;
     }
 
-    for (const r of filtered.slice(0, 100)) {
-      const tr = el('tr');
+    for (const r of pageRows) {
+      const hasNote = r.noteText.length > 0;
+      const tr = el('tr', hasNote ? 'has-note' : '');
+      if (hasNote) {
+        tr.title = 'Click to expand/collapse full note';
+      }
 
       const tdProb = el('td');
       const a = el('a', 'prob-link', `${r.bookmarked ? '★ ' : ''}${r.rawId}${r.name ? `. ${r.name}` : ''}`);
       a.href = problemUrl(r.platform, r.rawId);
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
+      a.addEventListener('click', (e) => e.stopPropagation());
       tdProb.appendChild(a);
 
+      const platMeta = platformsApi?.getPlatform(r.platform);
+      const tdPlatform = el('td');
+      const platPill = el('span', 'platform-pill', platMeta?.name || r.platform);
+      if (platMeta?.accentHex) platPill.style.color = platMeta.accentHex;
+      tdPlatform.appendChild(platPill);
+
       const tdRating = el('td', '', r.rating ? String(r.rating) : '—');
-      if (r.rating) tdRating.style.color = ratingColor(r.rating);
+      if (r.rating) tdRating.style.color = ratingColor(r.rating, r.platform);
 
       const tdStatus = el('td');
       tdStatus.appendChild(
@@ -846,8 +1119,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       const tdTime = el('td', '', r.timeSec > 0 ? formatDuration(r.timeSec) : '—');
       const tdNote = el('td', 'note-preview', r.noteText || '—');
 
-      tr.append(tdProb, tdRating, tdStatus, tdTime, tdNote);
+      tr.append(tdProb, tdPlatform, tdRating, tdStatus, tdTime, tdNote);
       tbody.appendChild(tr);
+
+      if (hasNote) {
+        const detailTr = el('tr', 'note-detail-row');
+        detailTr.hidden = !expandedNoteIds.has(r.id);
+        const detailTd = el('td', '', r.noteText);
+        detailTd.colSpan = 6;
+        detailTr.appendChild(detailTd);
+        tbody.appendChild(detailTr);
+
+        tr.addEventListener('click', () => {
+          if (expandedNoteIds.has(r.id)) {
+            expandedNoteIds.delete(r.id);
+            detailTr.hidden = true;
+          } else {
+            expandedNoteIds.add(r.id);
+            detailTr.hidden = false;
+          }
+        });
+      }
     }
   }
 

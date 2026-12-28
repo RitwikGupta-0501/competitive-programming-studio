@@ -9,343 +9,387 @@
   <div class="page">
     <header class="header">
       <div class="brand">
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-          <rect x="2" y="8" width="5" height="14" rx="1.4" fill="#F4C10F"></rect>
-          <rect x="9.5" y="2" width="5" height="20" rx="1.4" fill="#1F8ACB"></rect>
-          <rect x="17" y="11" width="5" height="11" rx="1.4" fill="#D92B2B"></rect>
-        </svg>
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20">
+            <rect x="2" y="8" width="5" height="14" rx="1.4" fill="#F4C10F"></rect>
+            <rect x="9.5" y="2" width="5" height="20" rx="1.4" fill="#1F8ACB"></rect>
+            <rect x="17" y="11" width="5" height="11" rx="1.4" fill="#D92B2B"></rect>
+          </svg>
+        </div>
         <div>
           <h1>CF Studio Settings</h1>
-          <p class="subtitle">Customize your theme, layout, editor, and language templates.</p>
+          <p class="subtitle">Customize your theme, reading font, layout, editor, and templates.</p>
         </div>
       </div>
       <span id="save-toast" class="save-toast" hidden>Saved</span>
     </header>
 
-    <main class="grid">
-      <!-- Appearance & Editor -->
-      <section class="card">
-        <h2>Appearance &amp; Editor</h2>
+    <div class="settings-shell">
+      <nav id="settings-nav" class="settings-nav" aria-label="Settings sections">
+        <button type="button" class="nav-item is-active" data-section="appearance">Appearance</button>
+        <button type="button" class="nav-item" data-section="editor">Layout &amp; Editor</button>
+        <button type="button" class="nav-item" data-section="platforms">Platforms &amp; API</button>
+        <button type="button" class="nav-item" data-section="templates">Templates</button>
+        <button type="button" class="nav-item" data-section="shortcuts">Keyboard Shortcuts</button>
+        <button type="button" class="nav-item" data-section="data">Data &amp; Cache</button>
+      </nav>
 
-        <label class="row">
-          <div>
-            <span class="label">Enable Studio Layout</span>
-            <span class="hint">Automatically use the split-pane UI on supported problem pages.</span>
+      <main class="settings-panels">
+        <!-- Appearance -->
+        <section class="panel" data-panel="appearance">
+          <div class="card">
+            <h2>Appearance</h2>
+
+            <label class="row">
+              <div>
+                <span class="label">Enable Studio Layout</span>
+                <span class="hint">Automatically use the split-pane UI on supported problem pages.</span>
+              </div>
+              <input type="checkbox" id="opt-enabled" class="switch" />
+            </label>
+
+            <label class="row">
+              <div>
+                <span class="label">Show Problem Tags by Default</span>
+                <span class="hint">Keep tags visible above the statement instead of hidden.</span>
+              </div>
+              <input type="checkbox" id="opt-show-tags" class="switch" />
+            </label>
+
+            <label class="field">
+              <span class="label">Problem Statement Reading Font</span>
+              <span class="hint">Choose a calmer serif font for long problem statements or keep clean sans-serif.</span>
+              <select id="opt-statement-font">
+                <option value="sans">Sans-serif (Inter / System)</option>
+                <option value="serif">Serif (Georgia / Iowan Old Style)</option>
+              </select>
+            </label>
           </div>
-          <input type="checkbox" id="opt-enabled" />
-        </label>
 
-        <label class="row">
-          <div>
-            <span class="label">Show Problem Tags by Default</span>
-            <span class="hint">Keep tags visible above the statement instead of hidden.</span>
-          </div>
-          <input type="checkbox" id="opt-show-tags" />
-        </label>
-
-        <label class="field">
-          <span class="label">Theme</span>
-          <select id="opt-theme"></select>
-        </label>
-
-        <div class="theme-actions">
-          <button type="button" id="btn-import-theme" class="btn btn-secondary">Import JSON</button>
-          <button type="button" id="btn-export-theme" class="btn btn-secondary">Export Current</button>
-          <input type="file" id="input-import-theme" accept="application/json,.json" hidden />
-        </div>
-        <span id="theme-msg" class="hint" hidden></span>
-        <div id="custom-themes-list" class="custom-themes-list" hidden></div>
-
-        <div class="two-col">
-          <label class="field">
-            <span class="label">Editor Font Size (px)</span>
-            <input type="number" id="opt-font-size" min="11" max="22" step="0.5" />
-          </label>
-
-          <label class="field">
-            <span class="label">Tab Size (spaces)</span>
-            <select id="opt-tab-size">
-              <option value="2">2 spaces</option>
-              <option value="4">4 spaces</option>
-            </select>
-          </label>
-        </div>
-      </section>
-
-      <!-- Layout -->
-      <section class="card">
-        <h2>Layout &amp; Defaults</h2>
-
-        <label class="field">
-          <span class="label">Pane Layout</span>
-          <select id="opt-layout">
-            <option value="problem-left">Problem Left / Editor Right</option>
-            <option value="editor-left">Editor Left / Problem Right</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span class="label">Problem Pane Width: <strong id="opt-pane-width-val">46%</strong></span>
-          <input type="range" id="opt-pane-width" min="32" max="68" step="1" />
-        </label>
-
-        <label class="field">
-          <span class="label">Default Language</span>
-          <select id="opt-default-lang">
-            <option value="91">GNU G++23 14.2 (64 bit)</option>
-            <option value="89">GNU G++20 13.2 (64 bit)</option>
-            <option value="54">GNU G++17 7.3.0</option>
-            <option value="70">PyPy 3.10 (64bit)</option>
-            <option value="31">Python 3.8.10</option>
-            <option value="87">Java 21 64bit</option>
-            <option value="75">Rust 1.75.0</option>
-            <option value="55">Node.js 15.8.0</option>
-          </select>
-        </label>
-
-        <div class="divider"></div>
-
-        <div class="row">
-          <div>
-            <span class="label">Problem Stats Cache</span>
-            <span class="hint">Clears rebuildable API cache only (never wipes notes, drafts, or templates).</span>
-          </div>
-          <button type="button" id="btn-clear-cache" class="btn btn-secondary">Clear Cache</button>
-        </div>
-
-        <div class="row">
-          <div>
-            <span class="label">Backup User Data</span>
-            <span class="hint">Export or restore notes, drafts, bookmarks, solve times, and templates as JSON.</span>
-          </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" id="btn-export-data" class="btn btn-secondary">Export</button>
-            <button type="button" id="btn-import-data" class="btn btn-secondary">Import</button>
-            <input type="file" id="input-import-file" accept="application/json,.json" hidden />
-          </div>
-        </div>
-      </section>
-
-      <!-- Per-website UI Modes -->
-      <section class="card card-full">
-        <h2>Website UI Modes</h2>
-        <div class="two-col">
-          <label class="field">
-            <span class="label">Codeforces</span>
-            <select id="opt-mode-cf">
-              <option value="studio">Full Studio UI (Split-pane + CodeMirror)</option>
-              <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
-              <option value="off">Off (Original Codeforces UI)</option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="label">AtCoder</span>
-            <select id="opt-mode-ac">
-              <option value="studio">Full Studio UI (Split-pane + CodeMirror)</option>
-              <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
-              <option value="off">Off (Original AtCoder UI)</option>
-            </select>
-          </label>
-          <label class="field">
-            <span class="label">CodeChef</span>
-            <select id="opt-mode-cc">
-              <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
-              <option value="off">Off (Original CodeChef UI)</option>
-            </select>
-          </label>
-        </div>
-      </section>
-
-      <!-- Connected Accounts / API Tokens -->
-      <section class="card card-full">
-        <div class="card-head">
-          <div>
-            <h2>Codeforces API Connection</h2>
-            <p class="subtitle">
-              Stored locally on this device only (never synced or exported). Create a key at
-              <a href="https://codeforces.com/settings/api" target="_blank" rel="noopener noreferrer" class="ext-link">codeforces.com/settings/api</a>.
-            </p>
-          </div>
-          <span id="cf-auth-badge" class="auth-badge">Not connected</span>
-        </div>
-
-        <div class="two-col">
-          <label class="field">
-            <span class="label">API Key</span>
-            <input type="text" id="opt-cf-key" placeholder="Paste your Codeforces API key" autocomplete="off" spellcheck="false" />
-          </label>
-          <label class="field">
-            <span class="label">API Secret</span>
-            <input type="password" id="opt-cf-secret" placeholder="Paste your Codeforces API secret" autocomplete="off" spellcheck="false" />
-          </label>
-        </div>
-
-        <div class="actions-bar">
-          <span id="cf-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
-          <button type="button" id="btn-cf-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
-          <button type="button" id="btn-cf-connect" class="btn btn-primary">Save &amp; Verify</button>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="card-head">
-          <div>
-            <h3 style="margin:0;font-size:14px;color:var(--text-strong);">AtCoder Connection</h3>
-            <p class="subtitle">
-              Synced via the public AtCoder Problems API (no API key required).
-            </p>
-          </div>
-          <span id="ac-auth-badge" class="auth-badge">Not connected</span>
-        </div>
-
-        <label class="field">
-          <span class="label">AtCoder Handle</span>
-          <input type="text" id="opt-ac-handle" placeholder="Your AtCoder username" autocomplete="off" spellcheck="false" />
-        </label>
-
-        <div class="actions-bar">
-          <span id="ac-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
-          <button type="button" id="btn-ac-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
-          <button type="button" id="btn-ac-connect" class="btn btn-primary">Save &amp; Sync</button>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="card-head">
-          <div>
-            <h3 style="margin:0;font-size:14px;color:var(--text-strong);">CodeChef Connection</h3>
-            <p class="subtitle">
-              Reads public profile rating, stars &amp; solved count. Notes, bookmarks &amp; timers are tracked locally.
-            </p>
-          </div>
-          <span id="cc-auth-badge" class="auth-badge">Not connected</span>
-        </div>
-
-        <label class="field">
-          <span class="label">CodeChef Handle</span>
-          <input type="text" id="opt-cc-handle" placeholder="Your CodeChef username" autocomplete="off" spellcheck="false" />
-        </label>
-
-        <div class="actions-bar">
-          <span id="cc-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
-          <button type="button" id="btn-cc-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
-          <button type="button" id="btn-cc-connect" class="btn btn-primary">Save &amp; Sync</button>
-        </div>
-      </section>
-
-      <!-- Keyboard Shortcuts -->
-      <section class="card card-full">
-        <div class="card-head">
-          <div>
-            <h2>Keyboard Shortcuts</h2>
-            <p class="subtitle">Click a shortcut and press the new key combination. Press Esc to cancel.</p>
-          </div>
-          <button type="button" id="btn-reset-keybinds" class="btn btn-secondary">Reset Defaults</button>
-        </div>
-        <div class="two-col">
-          <div class="row keybind-row">
-            <div>
-              <span class="label">Run Sample Tests</span>
-              <span class="hint">Triggers the Run button in the Studio editor.</span>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Themes</h2>
+                <p class="subtitle">Pick a built-in palette or import your own JSON theme.</p>
+              </div>
+              <div class="theme-actions">
+                <button type="button" id="btn-import-theme" class="btn btn-secondary">Import</button>
+                <button type="button" id="btn-export-theme" class="btn btn-secondary">Export</button>
+                <input type="file" id="input-import-theme" accept="application/json,.json" hidden />
+              </div>
             </div>
-            <button type="button" id="opt-keybind-run" class="keybind-btn" title="Click to change shortcut">Ctrl+Enter</button>
+
+            <div id="theme-cards-grid" class="theme-cards-grid" role="group" aria-label="Theme presets"></div>
+
+            <span id="theme-msg" class="hint" hidden></span>
+            <div id="custom-themes-list" class="custom-themes-list" hidden></div>
+          </div>
+        </section>
+
+        <!-- Layout & Editor -->
+        <section class="panel" data-panel="editor" hidden>
+          <div class="card">
+            <h2>Layout &amp; Defaults</h2>
+
+            <div class="two-col">
+              <label class="field">
+                <span class="label">Pane Layout</span>
+                <select id="opt-layout">
+                  <option value="problem-left">Problem Left / Editor Right</option>
+                  <option value="editor-left">Editor Left / Problem Right</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="label">Default Language</span>
+                <select id="opt-default-lang">
+                  <option value="91">GNU G++23 14.2 (64 bit)</option>
+                  <option value="89">GNU G++20 13.2 (64 bit)</option>
+                  <option value="54">GNU G++17 7.3.0</option>
+                  <option value="70">PyPy 3.10 (64bit)</option>
+                  <option value="31">Python 3.8.10</option>
+                  <option value="87">Java 21 64bit</option>
+                  <option value="75">Rust 1.75.0</option>
+                  <option value="55">Node.js 15.8.0</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="label">Problem Pane Width: <strong id="opt-pane-width-val">46%</strong></span>
+              <input type="range" id="opt-pane-width" min="32" max="68" step="1" />
+            </label>
+
+            <div class="two-col">
+              <label class="field">
+                <span class="label">Editor Font Size (px)</span>
+                <input type="number" id="opt-font-size" min="11" max="22" step="0.5" />
+              </label>
+
+              <label class="field">
+                <span class="label">Tab Size (spaces)</span>
+                <select id="opt-tab-size">
+                  <option value="2">2 spaces</option>
+                  <option value="4">4 spaces</option>
+                </select>
+              </label>
+            </div>
           </div>
 
-          <div class="row keybind-row">
-            <div>
-              <span class="label">Submit Solution</span>
-              <span class="hint">Opens/triggers the Submit flow.</span>
+          <div class="card">
+            <h2>Editor Features</h2>
+            <div class="two-col">
+              <label class="row">
+                <div>
+                  <span class="label">Autocomplete Suggestions</span>
+                  <span class="hint">Keywords, STL/builtins, and CP snippets.</span>
+                </div>
+                <input type="checkbox" id="opt-ed-autocomplete" class="switch" />
+              </label>
+
+              <label class="row">
+                <div>
+                  <span class="label">Auto-close Brackets</span>
+                  <span class="hint">Close `()`, `[]`, `{}`, and quotes.</span>
+                </div>
+                <input type="checkbox" id="opt-ed-close-brackets" class="switch" />
+              </label>
+
+              <label class="row">
+                <div>
+                  <span class="label">Bracket Matching</span>
+                  <span class="hint">Highlight matching bracket pairs.</span>
+                </div>
+                <input type="checkbox" id="opt-ed-bracket-match" class="switch" />
+              </label>
+
+              <label class="row">
+                <div>
+                  <span class="label">Line Numbers</span>
+                  <span class="hint">Show line numbers in the gutter.</span>
+                </div>
+                <input type="checkbox" id="opt-ed-line-numbers" class="switch" />
+              </label>
+
+              <label class="row">
+                <div>
+                  <span class="label">Highlight Active Line</span>
+                  <span class="hint">Subtly highlight cursor line.</span>
+                </div>
+                <input type="checkbox" id="opt-ed-active-line" class="switch" />
+              </label>
+
+              <label class="row">
+                <div>
+                  <span class="label">Code Folding</span>
+                  <span class="hint">Fold arrows for blocks and functions.</span>
+                </div>
+                <input type="checkbox" id="opt-ed-folding" class="switch" />
+              </label>
+
+              <label class="row">
+                <div>
+                  <span class="label">Line Wrapping</span>
+                  <span class="hint">Wrap long lines instead of scrolling.</span>
+                </div>
+                <input type="checkbox" id="opt-ed-line-wrap" class="switch" />
+              </label>
             </div>
-            <button type="button" id="opt-keybind-submit" class="keybind-btn" title="Click to change shortcut">Ctrl+Shift+Enter</button>
           </div>
-        </div>
-        <span id="keybind-msg" class="hint" hidden></span>
-      </section>
+        </section>
 
-      <!-- Editor Features (CodeMirror 6) -->
-      <section class="card card-full">
-        <h2>Editor Features</h2>
-        <div class="two-col">
-          <label class="row">
-            <div>
-              <span class="label">Autocomplete Suggestions</span>
-              <span class="hint">Show keywords, STL/builtins, and CP snippets while typing.</span>
+        <!-- Platforms & API -->
+        <section class="panel" data-panel="platforms" hidden>
+          <div class="card">
+            <h2>Website UI Modes</h2>
+            <div class="two-col">
+              <label class="field">
+                <span class="label">Codeforces</span>
+                <select id="opt-mode-cf">
+                  <option value="studio">Full Studio UI (Split-pane + CodeMirror)</option>
+                  <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
+                  <option value="off">Off (Original Codeforces UI)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">AtCoder</span>
+                <select id="opt-mode-ac">
+                  <option value="studio">Full Studio UI (Split-pane + CodeMirror)</option>
+                  <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
+                  <option value="off">Off (Original AtCoder UI)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">CodeChef</span>
+                <select id="opt-mode-cc">
+                  <option value="companion">Companion Bar (Timer, Notes, Bookmark)</option>
+                  <option value="off">Off (Original CodeChef UI)</option>
+                </select>
+              </label>
             </div>
-            <input type="checkbox" id="opt-ed-autocomplete" />
-          </label>
-
-          <label class="row">
-            <div>
-              <span class="label">Auto-close Brackets</span>
-              <span class="hint">Automatically close `()`, `[]`, `{}`, and quotes.</span>
-            </div>
-            <input type="checkbox" id="opt-ed-close-brackets" />
-          </label>
-
-          <label class="row">
-            <div>
-              <span class="label">Bracket Matching</span>
-              <span class="hint">Highlight matching opening/closing brackets.</span>
-            </div>
-            <input type="checkbox" id="opt-ed-bracket-match" />
-          </label>
-
-          <label class="row">
-            <div>
-              <span class="label">Line Numbers</span>
-              <span class="hint">Show line numbers in the editor gutter.</span>
-            </div>
-            <input type="checkbox" id="opt-ed-line-numbers" />
-          </label>
-
-          <label class="row">
-            <div>
-              <span class="label">Highlight Active Line</span>
-              <span class="hint">Subtly highlight the line with your cursor.</span>
-            </div>
-            <input type="checkbox" id="opt-ed-active-line" />
-          </label>
-
-          <label class="row">
-            <div>
-              <span class="label">Code Folding</span>
-              <span class="hint">Show fold arrows for blocks and functions.</span>
-            </div>
-            <input type="checkbox" id="opt-ed-folding" />
-          </label>
-
-          <label class="row">
-            <div>
-              <span class="label">Line Wrapping</span>
-              <span class="hint">Wrap long lines instead of scrolling horizontally.</span>
-            </div>
-            <input type="checkbox" id="opt-ed-line-wrap" />
-          </label>
-        </div>
-      </section>
-
-      <!-- Custom Templates -->
-      <section class="card card-full">
-        <div class="card-head">
-          <div>
-            <h2>Language Templates</h2>
-            <p class="subtitle">Loaded automatically when you switch languages or click Reset Template.</p>
           </div>
-          <div id="template-tabs" class="tabs" role="tablist"></div>
-        </div>
 
-        <textarea id="template-editor" class="template-editor" spellcheck="false"></textarea>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Codeforces API Connection</h2>
+                <p class="subtitle">
+                  Stored locally only. Create a key at
+                  <a href="https://codeforces.com/settings/api" target="_blank" rel="noopener noreferrer" class="ext-link">codeforces.com/settings/api</a>.
+                </p>
+              </div>
+              <span id="cf-auth-badge" class="auth-badge">Not connected</span>
+            </div>
 
-        <div class="actions-bar">
-          <button type="button" id="btn-reset-template" class="btn btn-secondary">
-            Reset to Standard Template
-          </button>
-          <button type="button" id="btn-save-template" class="btn btn-primary">
-            Save Template
-          </button>
-        </div>
-      </section>
-    </main>
+            <div class="two-col">
+              <label class="field">
+                <span class="label">API Key</span>
+                <input type="text" id="opt-cf-key" placeholder="Paste your Codeforces API key" autocomplete="off" spellcheck="false" />
+              </label>
+              <label class="field">
+                <span class="label">API Secret</span>
+                <input type="password" id="opt-cf-secret" placeholder="Paste your Codeforces API secret" autocomplete="off" spellcheck="false" />
+              </label>
+            </div>
+
+            <div class="actions-bar">
+              <span id="cf-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
+              <button type="button" id="btn-cf-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
+              <button type="button" id="btn-cf-connect" class="btn btn-primary">Save &amp; Verify</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="card-head">
+              <div>
+                <h3>AtCoder Connection</h3>
+                <p class="subtitle">Synced via the public AtCoder Problems API (no API key required).</p>
+              </div>
+              <span id="ac-auth-badge" class="auth-badge">Not connected</span>
+            </div>
+
+            <label class="field">
+              <span class="label">AtCoder Handle</span>
+              <input type="text" id="opt-ac-handle" placeholder="Your AtCoder username" autocomplete="off" spellcheck="false" />
+            </label>
+
+            <div class="actions-bar">
+              <span id="ac-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
+              <button type="button" id="btn-ac-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
+              <button type="button" id="btn-ac-connect" class="btn btn-primary">Save &amp; Sync</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="card-head">
+              <div>
+                <h3>CodeChef Connection</h3>
+                <p class="subtitle">Reads public profile rating, stars &amp; solved count. Notes and timers stay local.</p>
+              </div>
+              <span id="cc-auth-badge" class="auth-badge">Not connected</span>
+            </div>
+
+            <label class="field">
+              <span class="label">CodeChef Handle</span>
+              <input type="text" id="opt-cc-handle" placeholder="Your CodeChef username" autocomplete="off" spellcheck="false" />
+            </label>
+
+            <div class="actions-bar">
+              <span id="cc-auth-msg" class="hint" style="margin-right:auto;align-self:center;"></span>
+              <button type="button" id="btn-cc-disconnect" class="btn btn-secondary" hidden>Disconnect</button>
+              <button type="button" id="btn-cc-connect" class="btn btn-primary">Save &amp; Sync</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Templates -->
+        <section class="panel" data-panel="templates" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Language Templates</h2>
+                <p class="subtitle">Loaded automatically when you switch languages or click Reset Template.</p>
+              </div>
+              <div id="template-tabs" class="tabs" role="tablist"></div>
+            </div>
+
+            <textarea id="template-editor" class="template-editor" spellcheck="false"></textarea>
+
+            <div class="actions-bar">
+              <button type="button" id="btn-reset-template" class="btn btn-secondary">
+                Reset to Standard Template
+              </button>
+              <button type="button" id="btn-save-template" class="btn btn-primary">
+                Save Template
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Keyboard Shortcuts -->
+        <section class="panel" data-panel="shortcuts" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Keyboard Shortcuts</h2>
+                <p class="subtitle">Click any shortcut and press a new key combination. Press Esc to cancel.</p>
+              </div>
+              <button type="button" id="btn-reset-keybinds" class="btn btn-secondary">Reset Defaults</button>
+            </div>
+
+            <div class="shortcut-list">
+              <div class="row keybind-row">
+                <div>
+                  <span class="label">Run Sample Tests</span>
+                  <span class="hint">Triggers the Run button in the Studio editor.</span>
+                </div>
+                <button type="button" id="opt-keybind-run" class="keybind-btn" title="Click to change shortcut">Ctrl+Enter</button>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="row keybind-row">
+                <div>
+                  <span class="label">Submit Solution</span>
+                  <span class="hint">Opens or triggers the Submit flow.</span>
+                </div>
+                <button type="button" id="opt-keybind-submit" class="keybind-btn" title="Click to change shortcut">Ctrl+Shift+Enter</button>
+              </div>
+            </div>
+            <span id="keybind-msg" class="hint" hidden></span>
+          </div>
+        </section>
+
+        <!-- Data & Cache -->
+        <section class="panel" data-panel="data" hidden>
+          <div class="card">
+            <h2>Data &amp; Cache</h2>
+
+            <div class="row">
+              <div>
+                <span class="label">Problem Stats Cache</span>
+                <span class="hint">Clears rebuildable API cache only (never wipes notes, drafts, or templates).</span>
+              </div>
+              <button type="button" id="btn-clear-cache" class="btn btn-secondary">Clear Cache</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="row">
+              <div>
+                <span class="label">Backup User Data</span>
+                <span class="hint">Export or restore notes, drafts, bookmarks, solve times, and templates as JSON.</span>
+              </div>
+              <div class="inline-actions">
+                <button type="button" id="btn-export-data" class="btn btn-secondary">Export</button>
+                <button type="button" id="btn-import-data" class="btn btn-secondary">Import</button>
+                <input type="file" id="input-import-file" accept="application/json,.json" hidden />
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 
   <script src="../shared/themes.js"></script>

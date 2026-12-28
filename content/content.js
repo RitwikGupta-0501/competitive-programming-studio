@@ -59,6 +59,7 @@
     problemPaneWidth: 46,
     fontSize: 13.5,
     tabSize: 4,
+    statementFont: 'sans',
     editorAutocomplete: true,
     editorCloseBrackets: true,
     editorBracketMatching: true,
@@ -149,6 +150,7 @@
   let submitBackdrop = null;
   let isDockingSubmit = false;
   let dockedSlotEl = null;
+  let turnstileWatchInterval = null;
 
   function hasTurnstileToken(form) {
     if (!form) return false;
@@ -264,6 +266,28 @@
     }
   }
 
+  function stopTurnstileWatcher() {
+    if (turnstileWatchInterval) {
+      clearInterval(turnstileWatchInterval);
+      turnstileWatchInterval = null;
+    }
+  }
+
+  function startTurnstileWatcher() {
+    stopTurnstileWatcher();
+    turnstileWatchInterval = setInterval(() => {
+      if (!isDockingSubmit || !quickSubmitForm) {
+        stopTurnstileWatcher();
+        return;
+      }
+      if (hasTurnstileToken(quickSubmitForm)) {
+        stopTurnstileWatcher();
+        closeInPlaceQuickSubmit({ resumeTimer: false });
+        handleSubmit();
+      }
+    }, 250);
+  }
+
   function openInPlaceQuickSubmit() {
     if (!quickSubmitForm) return false;
     syncQuickSubmitForm();
@@ -273,10 +297,13 @@
       positionDockedQuickSubmit();
       setTimeout(positionDockedQuickSubmit, 60);
     });
+    startTurnstileWatcher();
     return true;
   }
 
-  function closeInPlaceQuickSubmit() {
+  function closeInPlaceQuickSubmit(opts = {}) {
+    const resumeTimer = opts.resumeTimer !== false;
+    stopTurnstileWatcher();
     isDockingSubmit = false;
     document.body.classList.remove('cf-studio-submit-open', 'cf-studio-submit-docked', 'cf-studio-submit-popover');
     document.querySelectorAll('.cfs-spotlight-submit').forEach((el) => {
@@ -290,7 +317,7 @@
     });
     if (submitOverlayBar) submitOverlayBar.hidden = true;
     if (submitBackdrop) submitBackdrop.hidden = true;
-    resumeTimerIfPausedForSubmit();
+    if (resumeTimer) resumeTimerIfPausedForSubmit();
   }
 
   window.addEventListener('resize', () => {
@@ -861,16 +888,20 @@
     let timer = null;
 
     try {
-      const [tplRes, draftRes, timerRes, themeRes] = await Promise.all([
+      const [tplRes, draftRes, timerRes, themeRes, customTestsRes] = await Promise.all([
         chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' }),
         chrome.runtime.sendMessage({ type: 'DB_GET_DRAFT', platform: PLATFORM, problemId: problemInfo.problemKey }),
         chrome.runtime.sendMessage({ type: 'DB_GET_TIMER', platform: PLATFORM, problemId: problemInfo.problemKey }),
-        chrome.runtime.sendMessage({ type: 'DB_GET_CUSTOM_THEMES' })
+        chrome.runtime.sendMessage({ type: 'DB_GET_CUSTOM_THEMES' }),
+        chrome.runtime.sendMessage({ type: 'DB_GET_CUSTOM_TESTS', platform: PLATFORM, problemId: problemInfo.problemKey })
       ]);
       if (tplRes?.ok && tplRes.templates) templates = tplRes.templates;
       if (draftRes?.ok && draftRes.draft) draft = draftRes.draft;
       if (timerRes?.ok && timerRes.timer) timer = timerRes.timer;
       if (themeRes?.ok && Array.isArray(themeRes.themes)) customThemes = themeRes.themes;
+      if (customTestsRes?.ok && Array.isArray(customTestsRes.tests) && customTestsRes.tests.length > 0) {
+        samples = [...samples, ...customTestsRes.tests];
+      }
     } catch {
       // Fallback to legacy local keys if background is unavailable
       const fallback = await chrome.storage.local.get([draftKey, timerKey]);
@@ -889,12 +920,8 @@
       if (timerState.running && timerState.lastStartedAt) {
         timerState.elapsedSec += Math.floor((Date.now() - timerState.lastStartedAt) / 1000);
         timerState.lastStartedAt = Date.now();
-      } else if (timerState.pausedForSubmit && userProblemStatus !== 'solved') {
-        // User returned to the problem page after a non-AC submit — keep ticking seamlessly
-        timerState.pausedForSubmit = false;
-        timerState.running = true;
-        timerState.lastStartedAt = Date.now();
       }
+      // Wait for fetchUserProblemTracking() before auto-resuming a paused timer so we don't restart on AC problems
     }
 
     if (draft?.byLang && typeof draft.byLang === 'object') {
@@ -1034,6 +1061,7 @@
     const tabSize = Number(settings.tabSize) === 2 ? 2 : 4;
     root.style.setProperty('--editor-font-size', `${fontSize}px`);
     root.style.setProperty('--editor-tab-size', String(tabSize));
+    root.dataset.statementFont = settings.statementFont === 'serif' ? 'serif' : 'sans';
 
     const paneEl = root.querySelector('.cfs-split-pane');
     if (paneEl) {
@@ -1110,11 +1138,13 @@
     const navPill = createEl('div', 'cfs-nav-pill');
     const fallbackListUrl = isAtCoder
       ? problemInfo.listUrl || `https://atcoder.jp/contests/${problemInfo.contestId}/tasks`
-      : problemInfo.section === 'contest'
-        ? `https://codeforces.com/contest/${problemInfo.contestId}`
-        : problemInfo.section === 'gym'
-          ? `https://codeforces.com/gym/${problemInfo.contestId}`
-          : 'https://codeforces.com/problemset';
+      : problemInfo.section === 'group' && problemInfo.groupId
+        ? `https://codeforces.com/group/${problemInfo.groupId}/contest/${problemInfo.contestId}`
+        : problemInfo.section === 'contest'
+          ? `https://codeforces.com/contest/${problemInfo.contestId}`
+          : problemInfo.section === 'gym'
+            ? `https://codeforces.com/gym/${problemInfo.contestId}`
+            : 'https://codeforces.com/problemset';
     const listUrl = platformMeta?.listUrl(problemInfo) || fallbackListUrl;
 
     const listLink = createEl('a', 'cfs-nav-list-btn');
@@ -1236,7 +1266,7 @@
     timerResetBtn.setAttribute('aria-label', 'Reset timer');
     timerResetBtn.appendChild(createResetIcon());
     timerResetBtn.addEventListener('click', async () => {
-      timerState = { elapsedSec: 0, running: false, lastStartedAt: null };
+      timerState = { elapsedSec: 0, running: false, lastStartedAt: null, pausedForSubmit: false };
       stopTimerTicker();
       renderTimer();
       await saveTimer();
@@ -1376,6 +1406,20 @@
       tagsToggleBtn.textContent = next ? 'Hide tags' : 'Tags';
     });
     metaPillsRow.appendChild(tagsToggleBtn);
+
+    const editorialUrl = isAtCoder
+      ? `https://atcoder.jp/contests/${encodeURIComponent(problemInfo.contestId)}/editorial`
+      : problemInfo.section === 'contest' || problemInfo.section === 'problemset'
+        ? `https://codeforces.com/contest/${encodeURIComponent(problemInfo.contestId)}/editorial`
+        : null;
+    if (editorialUrl) {
+      const edLink = createEl('a', 'cfs-ghost-btn cfs-small-btn cfs-editorial-link', 'Editorial ↗');
+      edLink.href = editorialUrl;
+      edLink.target = '_blank';
+      edLink.rel = 'noopener noreferrer';
+      edLink.title = 'Open contest editorial (spoilers)';
+      metaPillsRow.appendChild(edLink);
+    }
     metaHeader.appendChild(metaPillsRow);
 
     tagsContainer = createEl('div', 'cfs-tags-row');
@@ -1455,7 +1499,9 @@
         if (nextKey !== prevKey) {
           currentLangKey = nextKey;
           if (codeEditor && !dirtyByLang[nextKey]) {
-            codeEditor.setLanguage(nextKey, settings);
+            const themeObj = themesApi ? themesApi.resolveTheme(settings.theme, customThemes) : null;
+            const customTheme = themeObj && themesApi ? themesApi.toEditorThemePalette(themeObj) : null;
+            codeEditor.setLanguage(nextKey, { ...settings, customTheme });
             setEditorValue(getStarterTemplate(nextVal, nextLabel));
           }
         }
@@ -1518,6 +1564,18 @@
       await saveDraft(false);
     });
     toolbarLeft.appendChild(resetTemplateBtn);
+
+    const copyCodeBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn', 'Copy');
+    copyCodeBtn.type = 'button';
+    copyCodeBtn.title = 'Copy editor code to clipboard';
+    copyCodeBtn.addEventListener('click', () => {
+      const code = getEditorValue();
+      navigator.clipboard?.writeText(code).then(() => {
+        copyCodeBtn.textContent = 'Copied!';
+        setTimeout(() => { copyCodeBtn.textContent = 'Copy'; }, 1200);
+      }).catch(() => {});
+    });
+    toolbarLeft.appendChild(copyCodeBtn);
 
     editorToolbar.appendChild(toolbarLeft);
 
@@ -1582,8 +1640,7 @@
       notesTabBtn.classList.toggle('is-active', tab === 'notes');
       updateTabIndicator();
       if (tab !== 'submission' && isDockingSubmit) {
-        document.body.classList.remove('cf-studio-submit-docked');
-        resumeTimerIfPausedForSubmit();
+        closeInPlaceQuickSubmit();
       }
       renderBottomPanel();
       if (tab === 'submission' && isDockingSubmit) {
@@ -1593,6 +1650,20 @@
     jumpToNotesFn = () => setBottomTab('notes');
     jumpToSubmissionFn = () => setBottomTab('submission');
     window.addEventListener('resize', updateTabIndicator);
+
+    let saveCustomTestsTimer = null;
+    function persistCustomTests() {
+      clearTimeout(saveCustomTestsTimer);
+      saveCustomTestsTimer = setTimeout(() => {
+        const customOnly = samples.filter((s) => s.isCustom);
+        chrome.runtime.sendMessage({
+          type: 'DB_SAVE_CUSTOM_TESTS',
+          platform: PLATFORM,
+          problemId: problemInfo.problemKey,
+          tests: customOnly
+        }).catch(() => {});
+      }, 250);
+    }
 
     const addCaseBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn cfs-add-case-btn', '+ Custom Test');
     addCaseBtn.type = 'button';
@@ -1608,6 +1679,7 @@
       samples.push(newCase);
       selectedTestId = newCase.id;
       testsTabBtn.textContent = `Test Cases (${samples.length})`;
+      persistCustomTests();
       setBottomTab('tests');
     });
 
@@ -1763,6 +1835,8 @@
       splitPane.classList.remove('is-dragging');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
+      const pct = Math.min(68, Math.max(32, Math.round(parseFloat(splitLeft.style.flexBasis) || 46)));
+      saveSettings({ problemPaneWidth: pct }).catch(() => {});
     });
   }
 
@@ -1832,6 +1906,35 @@
     const active = samples.find((s) => s.id === selectedTestId) || samples[0];
     if (!active) return;
 
+    const caseActions = createEl('div', 'cfs-case-actions');
+    const runSingleBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn cfs-run-case-btn');
+    runSingleBtn.type = 'button';
+    runSingleBtn.disabled = isRunningTests;
+    runSingleBtn.append(createPlayIcon(), createEl('span', '', 'Run Case'));
+    runSingleBtn.addEventListener('click', () => handleRunTests(active));
+    caseActions.appendChild(runSingleBtn);
+
+    if (active.isCustom) {
+      const delCaseBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn', 'Delete');
+      delCaseBtn.type = 'button';
+      delCaseBtn.addEventListener('click', () => {
+        samples = samples.filter((s) => s.id !== active.id);
+        delete testResults[active.id];
+        selectedTestId = samples[0]?.id || null;
+        const tabBtn = root?.querySelector('.cfs-tab-btn');
+        if (tabBtn) tabBtn.textContent = `Test Cases (${samples.length})`;
+        chrome.runtime.sendMessage({
+          type: 'DB_SAVE_CUSTOM_TESTS',
+          platform: PLATFORM,
+          problemId: problemInfo.problemKey,
+          tests: samples.filter((s) => s.isCustom)
+        }).catch(() => {});
+        renderBottomPanel();
+      });
+      caseActions.appendChild(delCaseBtn);
+    }
+    bottomBody.appendChild(caseActions);
+
     const result = testResults[active.id];
     const grid = createEl('div', 'cfs-case-grid');
 
@@ -1841,6 +1944,14 @@
     inputArea.value = active.input;
     inputArea.addEventListener('input', () => {
       active.input = inputArea.value;
+      if (active.isCustom) {
+        chrome.runtime.sendMessage({
+          type: 'DB_SAVE_CUSTOM_TESTS',
+          platform: PLATFORM,
+          problemId: problemInfo.problemKey,
+          tests: samples.filter((s) => s.isCustom)
+        }).catch(() => {});
+      }
     });
     inputCol.appendChild(inputArea);
 
@@ -1851,6 +1962,14 @@
     expectedArea.placeholder = '(optional for custom tests)';
     expectedArea.addEventListener('input', () => {
       active.expected = expectedArea.value;
+      if (active.isCustom) {
+        chrome.runtime.sendMessage({
+          type: 'DB_SAVE_CUSTOM_TESTS',
+          platform: PLATFORM,
+          problemId: problemInfo.problemKey,
+          tests: samples.filter((s) => s.isCustom)
+        }).catch(() => {});
+      }
     });
     expectedCol.appendChild(expectedArea);
 
@@ -2109,19 +2228,18 @@
     }
   }
 
-  async function handleRunTests() {
+  async function handleRunTests(onlyCase = null) {
     if (isRunningTests) return;
     const rawCode = getEditorValue();
     const code = rawCode.trim();
     if (!code) {
       inlineTestError = 'Write some code before running tests.';
-      if (jumpToNotesFn) {
-        activeBottomTab = 'tests';
-      }
+      activeBottomTab = 'tests';
       renderBottomPanel();
       return;
     }
-    if (samples.length === 0) {
+    const targetCases = onlyCase && onlyCase.id ? [onlyCase] : samples;
+    if (targetCases.length === 0) {
       inlineTestError = 'Add at least one test case first.';
       activeBottomTab = 'tests';
       renderBottomPanel();
@@ -2170,10 +2288,10 @@
       return true;
     };
 
-    if (!isAtCoder && samples.length > 1) {
+    if (!isAtCoder && targetCases.length > 1) {
       // Codeforces supports concurrent customTestSubmitIds — run up to 3 in parallel with a small stagger
-      selectedTestId = samples[0].id;
-      const queue = samples.slice();
+      selectedTestId = targetCases[0].id;
+      const queue = targetCases.slice();
       const concurrency = Math.min(3, queue.length);
       const workers = Array.from({ length: concurrency }, async (_, wIdx) => {
         if (wIdx > 0) await new Promise((r) => setTimeout(r, wIdx * 150));
@@ -2186,7 +2304,7 @@
       await Promise.all(workers);
     } else {
       // AtCoder custom_test shares one slot per user, so run sequentially
-      for (const tc of samples) {
+      for (const tc of targetCases) {
         selectedTestId = tc.id;
         const ok = await runOneCase(tc);
         if (!ok) break;
@@ -2195,11 +2313,11 @@
 
     isRunningTests = false;
     setBtnLoading(runBtn, false);
-    const hasRunErrorOrFail = samples.some((tc) => {
+    const hasRunErrorOrFail = targetCases.some((tc) => {
       const st = testResults[tc.id]?.status;
       return st === 'fail' || st === 'error';
     });
-    const hasAnyPass = samples.some((tc) => {
+    const hasAnyPass = targetCases.some((tc) => {
       const st = testResults[tc.id]?.status;
       return st === 'pass' || st === 'done';
     });
@@ -2327,63 +2445,6 @@
         pollAtCoderVerdict(prevSub?.id || null, 0);
       }
       return;
-    }
-
-    isSubmitting = true;
-    setBtnLoading(submitBtn, true);
-    activeBottomTab = 'submission';
-    lastSubmissionState = {
-      kind: 'running',
-      title: 'SUBMITTING',
-      detail: `Sending solution to ${PLATFORM_NAME}...`
-    };
-    renderBottomPanel();
-
-    let prevAcSubId = null;
-    if (isAtCoder && typeof runner.fetchLatestSubmission === 'function') {
-      const prevSub = await runner.fetchLatestSubmission({ problemInfo });
-      prevAcSubId = prevSub?.id || null;
-    }
-
-    const res = await runner.submitSolution({
-      problemInfo,
-      sourceCode: rawCode,
-      programTypeId: langSelect.value
-    });
-
-    isSubmitting = false;
-    setBtnLoading(submitBtn, false);
-
-    if (!res.ok) {
-      lastSubmissionState = {
-        kind: 'error',
-        title: 'SUBMIT FAILED',
-        detail: res.error,
-        url: res.fallbackUrl,
-        linkLabel: `Open native Submit page ↗`
-      };
-      renderBottomPanel();
-      return;
-    }
-
-    const handle = runner.getUserHandle();
-    lastSubmissionState = {
-      kind: 'running',
-      title: 'IN QUEUE',
-      detail: handle
-        ? `Submitted! Polling ${PLATFORM_NAME} for verdict...`
-        : 'Submitted! Open your submissions page to view the verdict.',
-      url: res.redirectUrl || platformMeta?.submissionFallbackUrl(problemInfo) || '#',
-      linkLabel: 'View submissions ↗'
-    };
-    renderBottomPanel();
-
-    if (handle) {
-      if (isAtCoder && typeof runner.fetchLatestSubmission === 'function') {
-        pollAtCoderVerdict(prevAcSubId, 0);
-      } else if (!isAtCoder) {
-        pollVerdict(handle, 0);
-      }
     }
   }
 
@@ -2698,9 +2759,11 @@
     }
     applyTheme();
     refreshActionTooltips();
-    if (settings.enabled && !isStudioActive) {
+    const nextSiteMode = settings.siteModes?.[PLATFORM] || (settings.enabled ? 'studio' : 'off');
+    const shouldBeActive = Boolean(settings.enabled) && nextSiteMode === 'studio';
+    if (shouldBeActive && !isStudioActive) {
       activateStudio();
-    } else if (!settings.enabled && isStudioActive) {
+    } else if (!shouldBeActive && isStudioActive) {
       deactivateStudio();
     }
   });
@@ -2753,6 +2816,7 @@
         chrome.runtime.sendMessage({
           type: 'GET_PROBLEM_NAV',
           platform: PLATFORM,
+          problemId: problemInfo.problemKey,
           contestId: problemInfo.contestId,
           index: problemInfo.index,
           section: problemInfo.section
@@ -2800,6 +2864,12 @@
         renderAvatarButton(runner.getUserHandle());
       }
       renderUserStatusBadge();
+
+      if (userProblemStatus === 'solved' && (timerState.running || timerState.pausedForSubmit)) {
+        commitTimerOnAccepted();
+      } else if (timerState.pausedForSubmit && userProblemStatus !== 'solved') {
+        resumeTimerIfPausedForSubmit();
+      }
 
       if (noteRes?.ok && noteRes.note) {
         problemNoteText = noteRes.note.text || '';

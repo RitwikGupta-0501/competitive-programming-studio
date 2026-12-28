@@ -7,6 +7,7 @@
       id: 'codeforces',
       name: 'Codeforces',
       shortCode: 'CF',
+      accentHex: '#1F8ACB',
       hosts: ['codeforces.com'],
       homeUrl: 'https://codeforces.com/',
       problemsetUrl: 'https://codeforces.com/problemset',
@@ -23,17 +24,27 @@
         return `https://codeforces.com/problemset?tags=${encodeURIComponent(tagParam)}&order=BY_SOLVED_DESC`;
       },
       listUrl(problemInfo) {
+        if (problemInfo?.section === 'group' && problemInfo?.groupId) {
+          return `https://codeforces.com/group/${problemInfo.groupId}/contest/${problemInfo.contestId}`;
+        }
         if (problemInfo?.section === 'contest') return `https://codeforces.com/contest/${problemInfo.contestId}`;
         if (problemInfo?.section === 'gym') return `https://codeforces.com/gym/${problemInfo.contestId}`;
         return 'https://codeforces.com/problemset';
       },
       listLabel(problemInfo) {
-        return problemInfo?.section === 'contest' ? `Contest ${problemInfo.contestId}` : 'Problem List';
+        return problemInfo?.section === 'contest' || problemInfo?.section === 'group'
+          ? `Contest ${problemInfo.contestId}`
+          : 'Problem List';
       },
       listTitle(problemInfo) {
-        return problemInfo?.section === 'contest' ? 'Open contest problem list' : 'Open problemset';
+        return problemInfo?.section === 'contest' || problemInfo?.section === 'group'
+          ? 'Open contest problem list'
+          : 'Open problemset';
       },
       submissionFallbackUrl(problemInfo) {
+        if (problemInfo?.section === 'group' && problemInfo?.groupId) {
+          return `https://codeforces.com/group/${problemInfo.groupId}/contest/${problemInfo.contestId}/my`;
+        }
         return `https://codeforces.com/${problemInfo.section}/${problemInfo.contestId}/my`;
       },
       submissionUrl(sub) {
@@ -55,6 +66,7 @@
       id: 'atcoder',
       name: 'AtCoder',
       shortCode: 'AC',
+      accentHex: '#9ca3af',
       hosts: ['atcoder.jp'],
       homeUrl: 'https://atcoder.jp/',
       problemsetUrl: 'https://atcoder.jp/contests/',
@@ -101,6 +113,7 @@
       id: 'codechef',
       name: 'CodeChef',
       shortCode: 'CC',
+      accentHex: '#b47c4b',
       hosts: ['codechef.com'],
       homeUrl: 'https://www.codechef.com/',
       problemsetUrl: 'https://www.codechef.com/practice',

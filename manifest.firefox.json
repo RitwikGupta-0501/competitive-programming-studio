@@ -1,0 +1,114 @@
+{
+  "manifest_version": 3,
+  "name": "CP Studio",
+  "version": "0.2.0",
+  "description": "Clean split-pane editor, timer, notes, Run/Submit, Companion Bar, and unified analytics for Codeforces, AtCoder, and CodeChef — zero local server required.",
+  "icons": {
+    "16": "assets/icons/icon-16.png",
+    "48": "assets/icons/icon-48.png",
+    "128": "assets/icons/icon-128.png"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://codeforces.com/*",
+    "https://atcoder.jp/*",
+    "https://kenkoooo.com/*",
+    "https://www.codechef.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "shared/utils.js",
+      "db.js",
+      "providers/atcoder.js",
+      "providers/codechef.js",
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "cf-studio@local.dev",
+      "strict_min_version": "121.0"
+    }
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/*.png",
+        "assets/icons/*.png"
+      ],
+      "matches": [
+        "https://atcoder.jp/*",
+        "https://codeforces.com/*"
+      ]
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "CF Studio Settings",
+    "default_icon": {
+      "16": "assets/icons/icon-16.png",
+      "48": "assets/icons/icon-48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://codeforces.com/contest/*/problem/*",
+        "https://codeforces.com/problemset/problem/*/*",
+        "https://codeforces.com/gym/*/problem/*",
+        "https://codeforces.com/group/*/contest/*/problem/*",
+        "https://atcoder.jp/contests/*/tasks/*"
+      ],
+      "js": [
+        "shared/utils.js",
+        "shared/platforms.js",
+        "shared/themes.js",
+        "content/cf-runner.js",
+        "content/atcoder-runner.js",
+        "content/templates.js",
+        "content/editor.bundle.js",
+        "content/companion.js",
+        "content/content.js"
+      ],
+      "css": [
+        "content/styles.css",
+        "content/companion.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.codechef.com/problems/*",
+        "https://www.codechef.com/practice/course/*",
+        "https://www.codechef.com/submit/*"
+      ],
+      "js": [
+        "shared/utils.js",
+        "shared/platforms.js",
+        "shared/themes.js",
+        "content/companion.js"
+      ],
+      "css": [
+        "content/companion.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://atcoder.jp/contests/*/submit*"
+      ],
+      "js": [
+        "content/atcoder-submit-prefill.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

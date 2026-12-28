@@ -8,56 +8,70 @@
 <body>
   <main class="popup">
     <header class="header">
-      <h1>CF Studio</h1>
+      <div class="brand-row">
+        <span id="platform-dot" class="platform-dot" aria-hidden="true"></span>
+        <h1>CF Studio</h1>
+        <span id="platform-badge" class="platform-badge" hidden></span>
+      </div>
       <span id="popup-subtitle" class="subtitle">Zero-server competitive programming UI</span>
     </header>
 
-    <label class="row">
-      <span>Enable Studio Layout</span>
-      <input type="checkbox" id="toggle-enabled" />
-    </label>
+    <section class="group">
+      <label class="row">
+        <span class="row-label">Enable Studio Layout</span>
+        <input type="checkbox" id="toggle-enabled" class="switch" />
+      </label>
 
-    <label class="row">
-      <span>Show Problem Tags</span>
-      <input type="checkbox" id="toggle-tags" />
-    </label>
+      <label class="row">
+        <span class="row-label">Show Problem Tags</span>
+        <input type="checkbox" id="toggle-tags" class="switch" />
+      </label>
+    </section>
 
-    <label class="field">
-      <span>Theme</span>
-      <select id="select-theme">
-        <option value="dark">Dark</option>
-        <option value="light">Light</option>
-      </select>
-    </label>
+    <section class="group">
+      <div class="field">
+        <span class="field-label">Theme</span>
+        <div id="theme-swatches" class="theme-swatches" role="group" aria-label="Quick theme switcher"></div>
+        <select id="select-theme">
+          <option value="dark">One Dark Pro</option>
+          <option value="light">One Light</option>
+        </select>
+      </div>
 
-    <label class="field">
-      <span>Default Language</span>
-      <select id="select-lang">
-        <option value="91">GNU G++23 14.2 (64 bit)</option>
-        <option value="89">GNU G++20 13.2 (64 bit)</option>
-        <option value="54">GNU G++17 7.3.0</option>
-        <option value="70">PyPy 3.10 (64bit)</option>
-        <option value="31">Python 3.8.10</option>
-        <option value="87">Java 21 64bit</option>
-        <option value="75">Rust 1.75.0</option>
-        <option value="55">Node.js 15.8.0</option>
-      </select>
-    </label>
+      <label class="field">
+        <span class="field-label">Default Language</span>
+        <select id="select-lang">
+          <option value="91">GNU G++23 14.2 (64 bit)</option>
+          <option value="89">GNU G++20 13.2 (64 bit)</option>
+          <option value="54">GNU G++17 7.3.0</option>
+          <option value="70">PyPy 3.10 (64bit)</option>
+          <option value="31">Python 3.8.10</option>
+          <option value="87">Java 21 64bit</option>
+          <option value="75">Rust 1.75.0</option>
+          <option value="55">Node.js 15.8.0</option>
+        </select>
+      </label>
+    </section>
 
-    <button type="button" id="btn-open-dashboard" class="btn">
-      Open Analytics Dashboard
-    </button>
+    <section class="actions">
+      <button type="button" id="btn-open-dashboard" class="btn btn-primary">
+        Open Analytics Dashboard
+      </button>
 
-    <button type="button" id="btn-open-settings" class="btn btn-secondary">
-      Open Settings &amp; Templates
-    </button>
+      <div class="actions-row">
+        <button type="button" id="btn-open-settings" class="btn btn-secondary">
+          Settings
+        </button>
+        <button type="button" id="btn-refresh-cache" class="btn btn-secondary">
+          Clear Cache
+        </button>
+      </div>
+    </section>
 
-    <button type="button" id="btn-refresh-cache" class="btn btn-secondary">
-      Refresh Problem Stats Cache
-    </button>
     <p id="status-msg" class="status"></p>
   </main>
   <script src="../shared/platforms.js"></script>
+  <script src="../shared/themes.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -55,6 +55,19 @@
       };
     }
 
+    // /group/abc123/contest/123456/problem/A
+    m = path.match(/^\/group\/([^/]+)\/contest\/(\d+)\/problem\/([A-Za-z0-9]+)/);
+    if (m) {
+      return {
+        section: 'group',
+        groupId: m[1],
+        contestId: m[2],
+        index: m[3].toUpperCase(),
+        submitUrl: `/group/${m[1]}/contest/${m[2]}/submit`,
+        problemKey: `${m[2]}${m[3].toUpperCase()}`
+      };
+    }
+
     return null;
   }
 
@@ -156,6 +169,7 @@
   }
 
   function normalizeOutput(text) {
+    if (window.CFStudioUtils?.normalizeOutput) return window.CFStudioUtils.normalizeOutput(text);
     return String(text || '')
       .replace(/\r/g, '')
       .split('\n')

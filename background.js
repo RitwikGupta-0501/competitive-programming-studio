@@ -1,3 +1,6 @@
+if (typeof importScripts === 'function' && !globalThis.CFStudioUtils) {
+  importScripts('shared/utils.js');
+}
 if (typeof importScripts === 'function' && !globalThis.CFStudioDB) {
   importScripts('db.js');
 }
@@ -8,6 +11,7 @@ if (typeof importScripts === 'function' && !globalThis.CFStudioCodeChef) {
   importScripts('providers/codechef.js');
 }
 
+const Utils = globalThis.CFStudioUtils;
 const DB = globalThis.CFStudioDB;
 const AtCoder = globalThis.CFStudioAtCoder;
 const CodeChef = globalThis.CFStudioCodeChef;
@@ -88,7 +92,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const type = message?.type;
 
       if (type === 'OPEN_OPTIONS') {
-        await chrome.runtime.openOptionsPage();
+        const url = chrome.runtime.getURL('options/options.html');
+        await chrome.tabs.create({ url });
         sendResponse({ ok: true });
         return;
       }
@@ -293,6 +298,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (type === 'DB_GET_CUSTOM_TESTS') {
+        const key = DB.makeProblemKey(message.platform, message.problemId);
+        const row = await DB.get('customTests', key);
+        sendResponse({ ok: true, tests: Array.isArray(row?.tests) ? row.tests : [] });
+        return;
+      }
+
+      if (type === 'DB_SAVE_CUSTOM_TESTS') {
+        const platform = message.platform || 'codeforces';
+        const problemId = String(message.problemId || '');
+        const key = DB.makeProblemKey(platform, problemId);
+        const tests = Array.isArray(message.tests) ? message.tests : [];
+        if (tests.length === 0) {
+          await DB.del('customTests', key);
+          sendResponse({ ok: true, tests: [] });
+          return;
+        }
+        const record = {
+          id: key,
+          platform,
+          problemId,
+          tests,
+          updatedAt: Date.now()
+        };
+        await DB.put('customTests', record);
+        sendResponse({ ok: true, tests });
+        return;
+      }
+
       if (type === 'DB_EXPORT_USER_DATA') {
         const payload = await DB.exportUserData();
         sendResponse({ ok: true, payload });
@@ -315,12 +349,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       if (type === 'DB_GET_DASHBOARD_USER_DATA') {
-        const [notes, bookmarks, timeSpent, problems] = await Promise.all([
+        const [notes, bookmarks, timeSpent, ratings] = await Promise.all([
           DB.getAll('notes'),
           DB.getAll('bookmarks'),
           DB.getAll('timeSpent'),
-          DB.getAll('problems')
+          DB.getAll('ratings')
         ]);
+        const neededIds = new Set();
+        for (const row of [...notes, ...bookmarks, ...timeSpent]) {
+          if (row?.id) neededIds.add(row.id);
+        }
+        for (const r of ratings) {
+          for (const id of r?.analytics?.solvedProblemIds || []) neededIds.add(id);
+          for (const id of r?.analytics?.attemptedProblemIds || []) neededIds.add(id);
+        }
+        const problems = [];
+        for (const id of neededIds) {
+          const p = await DB.get('problems', id);
+          if (p) problems.push(p);
+        }
         sendResponse({ ok: true, notes, bookmarks, timeSpent, problems });
         return;
       }
@@ -415,9 +462,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: false, error: 'AtCoder handle is required.' });
           return;
         }
-        await chrome.storage.local.set({ [ATCODER_HANDLE_KEY]: handle });
         try {
           const analytics = await getOrSyncAtCoderAnalytics(handle, true);
+          await chrome.storage.local.set({ [ATCODER_HANDLE_KEY]: handle });
           sendResponse({
             ok: true,
             handle,
@@ -448,9 +495,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: false, error: 'CodeChef handle is required.' });
           return;
         }
-        await chrome.storage.local.set({ [CODECHEF_HANDLE_KEY]: handle });
         try {
           const analytics = await getOrSyncCodeChefAnalytics(handle, true);
+          await chrome.storage.local.set({ [CODECHEF_HANDLE_KEY]: handle });
           sendResponse({
             ok: true,
             handle,
@@ -523,7 +570,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const platforms = {};
         const errors = {};
 
-        if (cfAuth?.apiKey && cfAuth?.apiSecret && cfHandle) {
+        if (cfHandle) {
           try {
             platforms.codeforces = await getOrSyncCfAnalytics(cfHandle, cfAuth, forceRefresh);
           } catch (err) {
@@ -552,17 +599,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       if (type === 'SYNC_CF_PROFILE' || type === 'GET_CF_ANALYTICS') {
         const stored = await chrome.storage.local.get([CF_AUTH_KEY, DETECTED_HANDLE_KEY]);
-        const auth = stored[CF_AUTH_KEY];
+        const auth = stored[CF_AUTH_KEY] || null;
         const handle = String(stored[DETECTED_HANDLE_KEY] || '').trim();
 
-        if (!auth?.apiKey || !auth?.apiSecret) {
-          sendResponse({
-            ok: false,
-            needsAuth: true,
-            error: 'Connect your Codeforces API Key & Secret in Settings to unlock analytics.'
-          });
-          return;
-        }
         if (!handle) {
           sendResponse({
             ok: false,
@@ -608,7 +647,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             const auth = cfStored[CF_AUTH_KEY];
             cached = await DB.get('ratings', `codeforces:${handle.toLowerCase()}`);
             const stale = !cached?.fetchedAt || Date.now() - cached.fetchedAt > 2 * 60 * 1000;
-            if ((stale || message.forceRefresh) && auth?.apiKey && auth?.apiSecret) {
+            if (stale || message.forceRefresh) {
               try {
                 const fresh = await getOrSyncCfAnalytics(handle, auth, true);
                 cached = { analytics: fresh, fetchedAt: Date.now() };
@@ -641,11 +680,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       if (type === 'GET_PROBLEM_NAV') {
         const platform = message.platform === 'atcoder' ? 'atcoder' : 'codeforces';
+        const contestId = String(message.contestId || '');
         if (platform === 'atcoder') {
-          sendResponse({ ok: true, prevUrl: null, nextUrl: null });
+          const problemKey = String(message.problemId || '');
+          const nav = await getAtCoderProblemNav(contestId, problemKey);
+          sendResponse({ ok: true, ...nav });
           return;
         }
-        const contestId = String(message.contestId || '');
         const currentIndex = String(message.index || '').toUpperCase();
         const section = message.section === 'contest' ? 'contest' : 'problemset';
         const allCf = await DB.getAllByIndex('problems', 'platform', 'codeforces');
@@ -766,7 +807,37 @@ async function fetchLatestSubmission(handle, contestId, index) {
     return String(p.contestId) === targetContest && String(p.index).toUpperCase() === targetIndex;
   });
 
-  return match || json.result[0] || null;
+  return match || null;
+}
+
+async function getAtCoderProblemNav(contestId, currentTaskId) {
+  if (!contestId || !currentTaskId) return { prevUrl: null, nextUrl: null };
+  try {
+    const res = await fetch(`https://atcoder.jp/contests/${encodeURIComponent(contestId)}/tasks`, {
+      credentials: 'include'
+    });
+    if (!res.ok) return { prevUrl: null, nextUrl: null };
+    const html = await res.text();
+    const re = new RegExp(`/contests/${contestId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/tasks/([a-zA-Z0-9_]+)`, 'g');
+    const seen = new Set();
+    const tasks = [];
+    let m;
+    while ((m = re.exec(html)) !== null) {
+      const taskId = m[1];
+      if (!seen.has(taskId)) {
+        seen.add(taskId);
+        tasks.push(taskId);
+      }
+    }
+    const pos = tasks.indexOf(currentTaskId);
+    const makeUrl = (id) => `https://atcoder.jp/contests/${contestId}/tasks/${id}`;
+    return {
+      prevUrl: pos > 0 ? makeUrl(tasks[pos - 1]) : null,
+      nextUrl: pos >= 0 && pos < tasks.length - 1 ? makeUrl(tasks[pos + 1]) : null
+    };
+  } catch {
+    return { prevUrl: null, nextUrl: null };
+  }
 }
 
 async function resolveActiveHandle(explicitHandle) {
@@ -812,6 +883,7 @@ async function buildSignedCfUrl(method, params, auth) {
 }
 
 function toLocalDateKey(unixSeconds) {
+  if (Utils?.toLocalDateKey) return Utils.toLocalDateKey(unixSeconds);
   const d = new Date(unixSeconds * 1000);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -820,46 +892,8 @@ function toLocalDateKey(unixSeconds) {
 }
 
 function computeStreaks(dailyActivity) {
-  const days = Object.keys(dailyActivity).sort();
-  if (days.length === 0) return { currentStreak: 0, longestStreak: 0 };
-
-  let longest = 1;
-  let run = 1;
-  for (let i = 1; i < days.length; i++) {
-    const prev = new Date(`${days[i - 1]}T00:00:00`).getTime();
-    const curr = new Date(`${days[i]}T00:00:00`).getTime();
-    const diffDays = Math.round((curr - prev) / 86400000);
-    if (diffDays === 1) {
-      run += 1;
-      if (run > longest) longest = run;
-    } else if (diffDays > 1) {
-      run = 1;
-    }
-  }
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayKey = toLocalDateKey(Math.floor(today.getTime() / 1000));
-  const yesterdayKey = toLocalDateKey(Math.floor((today.getTime() - 86400000) / 1000));
-
-  let current = 0;
-  let cursor = dailyActivity[todayKey]
-    ? new Date(today.getTime())
-    : dailyActivity[yesterdayKey]
-      ? new Date(today.getTime() - 86400000)
-      : null;
-
-  while (cursor) {
-    const k = toLocalDateKey(Math.floor(cursor.getTime() / 1000));
-    if (dailyActivity[k]) {
-      current += 1;
-      cursor = new Date(cursor.getTime() - 86400000);
-    } else {
-      break;
-    }
-  }
-
-  return { currentStreak: current, longestStreak: longest };
+  if (Utils?.computeStreaks) return Utils.computeStreaks(dailyActivity);
+  return { currentStreak: 0, longestStreak: 0 };
 }
 
 function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) {
@@ -916,6 +950,9 @@ function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) 
       }
 
       if (sub.creationTimeSeconds) {
+        if (!solvedMeta.has(key) || !solvedMeta.get(key).solvedAt || sub.creationTimeSeconds > solvedMeta.get(key).solvedAt) {
+          if (solvedMeta.has(key)) solvedMeta.get(key).solvedAt = sub.creationTimeSeconds;
+        }
         const dayKey = toLocalDateKey(sub.creationTimeSeconds);
         if (!dailySolvedSets[dayKey]) dailySolvedSets[dayKey] = new Set();
         dailySolvedSets[dayKey].add(key);
@@ -960,8 +997,13 @@ function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) 
   }
 
   const attemptedProblemIds = Array.from(seenSet).filter((k) => !solvedSet.has(k));
+  const solvedAtById = {};
+  for (const [k, meta] of solvedMeta.entries()) {
+    if (meta?.solvedAt) solvedAtById[k] = meta.solvedAt;
+  }
 
   return {
+    platform: 'codeforces',
     handle,
     userInfo: userInfo || null,
     ratingHistory: Array.isArray(ratingHistory) ? ratingHistory : [],
@@ -969,6 +1011,7 @@ function aggregateCfAnalytics({ handle, userInfo, ratingHistory, submissions }) 
     solvedCount: solvedSet.size,
     attemptedCount: attemptedProblemIds.length,
     solvedProblemIds: Array.from(solvedSet),
+    solvedAtById,
     attemptedProblemIds,
     verdicts,
     languages,
@@ -993,10 +1036,19 @@ async function getOrSyncCfAnalytics(handle, auth, forceRefresh = false) {
     return existing.analytics;
   }
 
+  const hasAuth = Boolean(auth?.apiKey && auth?.apiSecret);
+  const buildCfUrl = async (method, params) => {
+    if (hasAuth) return buildSignedCfUrl(method, params, auth);
+    const qs = Object.entries(params)
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join('&');
+    return `https://codeforces.com/api/${method}?${qs}`;
+  };
+
   const [infoUrl, ratingUrl, statusUrl] = await Promise.all([
-    buildSignedCfUrl('user.info', { handles: handle }, auth),
-    buildSignedCfUrl('user.rating', { handle }, auth),
-    buildSignedCfUrl('user.status', { handle, from: '1', count: '10000' }, auth)
+    buildCfUrl('user.info', { handles: handle }),
+    buildCfUrl('user.rating', { handle }),
+    buildCfUrl('user.status', { handle, from: '1', count: '10000' })
   ]);
 
   const [infoRes, ratingRes, statusRes] = await Promise.all([
@@ -1124,6 +1176,7 @@ function mergeAnalytics(platformsMap) {
   if (list.length === 0) return null;
 
   const solvedProblemIds = [];
+  const solvedAtById = {};
   const attemptedProblemIds = [];
   const verdicts = {};
   const languages = {};
@@ -1132,10 +1185,20 @@ function mergeAnalytics(platformsMap) {
   const attemptsByTag = {};
   const dailyActivity = {};
   let totalSubmissions = 0;
+  let extraSolvedCount = 0;
 
   for (const a of list) {
     totalSubmissions += a.totalSubmissions || 0;
-    solvedProblemIds.push(...(a.solvedProblemIds || []));
+    const ids = a.solvedProblemIds || [];
+    if (ids.length > 0) {
+      solvedProblemIds.push(...ids);
+    } else if (a.solvedCount > 0) {
+      // Platforms like CodeChef only expose total solved count without per-problem IDs
+      extraSolvedCount += a.solvedCount;
+    }
+    if (a.solvedAtById && typeof a.solvedAtById === 'object') {
+      Object.assign(solvedAtById, a.solvedAtById);
+    }
     attemptedProblemIds.push(...(a.attemptedProblemIds || []));
 
     for (const [k, v] of Object.entries(a.verdicts || {})) {
@@ -1169,9 +1232,10 @@ function mergeAnalytics(platformsMap) {
     userInfo: cf?.userInfo || list[0]?.userInfo || null,
     ratingHistory: cf?.ratingHistory || [],
     totalSubmissions,
-    solvedCount: solvedProblemIds.length,
+    solvedCount: solvedProblemIds.length + extraSolvedCount,
     attemptedCount: attemptedProblemIds.length,
     solvedProblemIds,
+    solvedAtById,
     attemptedProblemIds,
     verdicts,
     languages,
