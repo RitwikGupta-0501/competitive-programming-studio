@@ -20,11 +20,13 @@ import {
   indentOnInput,
   syntaxHighlighting,
   defaultHighlightStyle,
+  HighlightStyle,
   bracketMatching,
   foldGutter,
   foldKeymap,
   indentUnit
 } from '@codemirror/language';
+import { tags as t } from '@lezer/highlight';
 import {
   autocompletion,
   closeBrackets,
@@ -99,13 +101,154 @@ function getLangExtension(langKey) {
   }
 }
 
-function createEditorTheme(fontSize, isDark) {
+const EDITOR_THEMES = {
+  dark: {
+    isDark: true,
+    bg: '#282c34',
+    gutter: '#21252b',
+    gutterText: '#5c6370',
+    border: '#3a404d',
+    fg: '#abb2bf',
+    keyword: '#c678dd',
+    fn: '#61afef',
+    str: '#98c379',
+    num: '#d19a66',
+    type: '#e5c07b',
+    comment: '#5c6370',
+    op: '#56b6c2',
+    prop: '#e06c75',
+    useOneDark: true
+  },
+  dracula: {
+    isDark: true,
+    bg: '#282a36',
+    gutter: '#21222c',
+    gutterText: '#6272a4',
+    border: '#44475a',
+    fg: '#f8f8f2',
+    keyword: '#ff79c6',
+    fn: '#50fa7b',
+    str: '#f1fa8c',
+    num: '#bd93f9',
+    type: '#8be9fd',
+    comment: '#6272a4',
+    op: '#ff79c6',
+    prop: '#8be9fd'
+  },
+  'tokyo-night': {
+    isDark: true,
+    bg: '#1a1b26',
+    gutter: '#16161e',
+    gutterText: '#565f89',
+    border: '#292e42',
+    fg: '#c0caf5',
+    keyword: '#bb9af7',
+    fn: '#7aa2f7',
+    str: '#9ece6a',
+    num: '#ff9e64',
+    type: '#2ac3de',
+    comment: '#565f89',
+    op: '#89ddff',
+    prop: '#73daca'
+  },
+  catppuccin: {
+    isDark: true,
+    bg: '#1e1e2e',
+    gutter: '#181825',
+    gutterText: '#6c7086',
+    border: '#313244',
+    fg: '#cdd6f4',
+    keyword: '#cba6f7',
+    fn: '#89b4fa',
+    str: '#a6e3a1',
+    num: '#fab387',
+    type: '#f9e2af',
+    comment: '#6c7086',
+    op: '#89dceb',
+    prop: '#f38ba8'
+  },
+  nord: {
+    isDark: true,
+    bg: '#2e3440',
+    gutter: '#272c36',
+    gutterText: '#616e88',
+    border: '#3b4252',
+    fg: '#d8dee9',
+    keyword: '#81a1c1',
+    fn: '#88c0d0',
+    str: '#a3be8c',
+    num: '#b48ead',
+    type: '#ebcb8b',
+    comment: '#616e88',
+    op: '#81a1c1',
+    prop: '#bf616a'
+  },
+  gruvbox: {
+    isDark: true,
+    bg: '#282828',
+    gutter: '#1d2021',
+    gutterText: '#928374',
+    border: '#3c3836',
+    fg: '#ebdbb2',
+    keyword: '#fb4934',
+    fn: '#b8bb26',
+    str: '#b8bb26',
+    num: '#d3869b',
+    type: '#fabd2f',
+    comment: '#928374',
+    op: '#fe8019',
+    prop: '#83a598'
+  },
+  light: {
+    isDark: false,
+    bg: '#fafafa',
+    gutter: '#f0f1f4',
+    gutterText: '#a0a1a7',
+    border: '#d0d5dd',
+    fg: '#383a42',
+    useDefaultLight: true
+  },
+  'github-light': {
+    isDark: false,
+    bg: '#ffffff',
+    gutter: '#f6f8fa',
+    gutterText: '#8c959f',
+    border: '#d0d7de',
+    fg: '#24292f',
+    keyword: '#cf222e',
+    fn: '#8250df',
+    str: '#0a3069',
+    num: '#0550ae',
+    type: '#953800',
+    comment: '#6e7781',
+    op: '#0550ae',
+    prop: '#116329'
+  }
+};
+
+function createSyntaxHighlight(p) {
+  return syntaxHighlighting(
+    HighlightStyle.define([
+      { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.modifier], color: p.keyword },
+      { tag: [t.function(t.variableName), t.function(t.propertyName), t.labelName], color: p.fn },
+      { tag: [t.string, t.special(t.string), t.regexp, t.character], color: p.str },
+      { tag: [t.number, t.bool, t.null, t.atom], color: p.num },
+      { tag: [t.typeName, t.className, t.namespace, t.macroName], color: p.type },
+      { tag: [t.comment, t.lineComment, t.blockComment], color: p.comment, fontStyle: 'italic' },
+      { tag: [t.operator, t.punctuation, t.separator], color: p.op },
+      { tag: [t.propertyName, t.attributeName, t.meta], color: p.prop }
+    ])
+  );
+}
+
+function createEditorTheme(fontSize, themeKey) {
+  const p = EDITOR_THEMES[themeKey] || EDITOR_THEMES.dark;
   return EditorView.theme({
     '&': {
       height: '100%',
       fontSize: `${fontSize}px`,
-      backgroundColor: isDark ? '#282c34' : '#fafafa',
-      color: isDark ? '#abb2bf' : '#383a42'
+      backgroundColor: p.bg,
+      color: p.fg
     },
     '.cm-scroller': {
       fontFamily: '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -113,14 +256,25 @@ function createEditorTheme(fontSize, isDark) {
       overflow: 'auto'
     },
     '.cm-content': {
-      padding: '10px 0'
+      padding: '10px 0',
+      caretColor: p.fn || p.fg
+    },
+    '.cm-cursor, .cm-dropCursor': {
+      borderLeftColor: p.fn || p.fg
     },
     '.cm-gutters': {
-      backgroundColor: isDark ? '#21252b' : '#f0f1f4',
-      color: isDark ? '#5c6370' : '#a0a1a7',
-      borderRight: isDark ? '1px solid #3a404d' : '1px solid #d0d5dd'
+      backgroundColor: p.gutter,
+      color: p.gutterText,
+      borderRight: `1px solid ${p.border}`
+    },
+    '.cm-activeLine': {
+      backgroundColor: p.isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.035)'
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: p.isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)',
+      color: p.fg
     }
-  }, { dark: isDark });
+  }, { dark: p.isDark });
 }
 
 function createCodeEditor({ parent, initialDoc = '', langKey = 'cpp', options = {}, onChange }) {
@@ -139,12 +293,16 @@ function createCodeEditor({ parent, initialDoc = '', langKey = 'cpp', options = 
   let suppressChange = false;
 
   const buildFeatureExtensions = (opts, lKey) => ({
-    theme: [
-      opts.theme === 'light'
-        ? syntaxHighlighting(defaultHighlightStyle, { fallback: true })
-        : oneDark,
-      createEditorTheme(opts.fontSize || 13.5, opts.theme !== 'light')
-    ],
+    theme: (() => {
+      const key = EDITOR_THEMES[opts.theme] ? opts.theme : 'dark';
+      const p = EDITOR_THEMES[key];
+      const highlight = p.useOneDark
+        ? oneDark
+        : p.useDefaultLight
+          ? syntaxHighlighting(defaultHighlightStyle, { fallback: true })
+          : createSyntaxHighlight(p);
+      return [highlight, createEditorTheme(opts.fontSize || 13.5, key)];
+    })(),
     tabSize: [
       EditorState.tabSize.of(Number(opts.tabSize) === 2 ? 2 : 4),
       indentUnit.of(' '.repeat(Number(opts.tabSize) === 2 ? 2 : 4))

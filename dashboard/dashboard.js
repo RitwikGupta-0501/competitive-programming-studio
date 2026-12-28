@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   try {
     const syncRes = await prefsStorage.get(STORAGE_SETTINGS_KEY);
     const theme = syncRes[STORAGE_SETTINGS_KEY]?.theme || 'dark';
-    document.body.dataset.theme = theme === 'light' ? 'light' : 'dark';
+    document.body.dataset.theme = theme;
   } catch {
     document.body.dataset.theme = 'dark';
   }

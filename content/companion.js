@@ -115,7 +115,7 @@
 
     const root = makeEl('div', 'cfs-comp-root');
     root.id = 'cf-studio-companion';
-    root.dataset.theme = theme === 'light' ? 'light' : 'dark';
+    root.dataset.theme = theme || 'dark';
 
     // Notes popover
     const notePopover = makeEl('div', 'cfs-comp-popover');
@@ -321,7 +321,7 @@
     chrome.storage.onChanged.addListener((changes, area) => {
       if ((area !== 'sync' && area !== 'local') || !changes[STORAGE_SETTINGS_KEY]) return;
       const next = changes[STORAGE_SETTINGS_KEY].newValue || {};
-      root.dataset.theme = next.theme === 'light' ? 'light' : 'dark';
+      root.dataset.theme = next.theme || 'dark';
       const nextMode = next.siteModes?.[platform];
       if (nextMode === 'off') {
         root.hidden = true;

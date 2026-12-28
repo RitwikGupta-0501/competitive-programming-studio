@@ -126,11 +126,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, 1800);
   }
 
+  const KNOWN_THEMES = ['dark', 'dracula', 'tokyo-night', 'catppuccin', 'nord', 'gruvbox', 'light', 'github-light'];
+  const isLightTheme = (t) => t === 'light' || t === 'github-light';
+
   function applyTheme(theme) {
-    document.body.dataset.theme = theme === 'light' ? 'light' : 'dark';
+    document.body.dataset.theme = KNOWN_THEMES.includes(theme) ? theme : 'dark';
   }
 
   async function save(partial, msg = 'Saved') {
+    if (partial.theme) {
+      if (isLightTheme(partial.theme)) partial.lastLightTheme = partial.theme;
+      else partial.lastDarkTheme = partial.theme;
+    }
     settings = { ...settings, ...partial };
     await writePrefs(settings);
     if (partial.theme) applyTheme(partial.theme);

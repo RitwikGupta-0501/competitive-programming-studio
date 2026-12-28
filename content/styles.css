@@ -403,6 +403,146 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   box-sizing: border-box;
 }
 
+#cf-studio-root[data-theme="dracula"] {
+  --bg: #282a36;
+  --surface: #21222c;
+  --surface-elev: #343746;
+  --surface-hover: #44475a;
+  --border: #44475a;
+  --text: #f8f8f2;
+  --text-strong: #ffffff;
+  --text-muted: #9aa2c2;
+  --accent: #bd93f9;
+  --accent-bg: rgba(189, 147, 249, 0.16);
+  --accent-border: rgba(189, 147, 249, 0.48);
+  --accent-hover: rgba(189, 147, 249, 0.25);
+  --green: #50fa7b;
+  --green-solid: #39a959;
+  --green-hover: #2e8e49;
+  --red: #ff5555;
+  --amber: #f1fa8c;
+  --purple: #ff79c6;
+  --cyan: #8be9fd;
+  --orange: #ffb86c;
+  --comment: #6272a4;
+  --selection: rgba(189, 147, 249, 0.28);
+  --statement-bg: #242632;
+  --statement-code: #1e1f29;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+#cf-studio-root[data-theme="tokyo-night"] {
+  --bg: #1a1b26;
+  --surface: #16161e;
+  --surface-elev: #24283b;
+  --surface-hover: #2f3549;
+  --border: #292e42;
+  --text: #a9b1d6;
+  --text-strong: #c0caf5;
+  --text-muted: #565f89;
+  --accent: #7aa2f7;
+  --accent-bg: rgba(122, 162, 247, 0.15);
+  --accent-border: rgba(122, 162, 247, 0.45);
+  --accent-hover: rgba(122, 162, 247, 0.24);
+  --green: #9ece6a;
+  --green-solid: #4f9e59;
+  --green-hover: #428a4b;
+  --red: #f7768e;
+  --amber: #e0af68;
+  --purple: #bb9af7;
+  --cyan: #7dcfff;
+  --orange: #ff9e64;
+  --comment: #565f89;
+  --selection: rgba(122, 162, 247, 0.26);
+  --statement-bg: #181924;
+  --statement-code: #13141c;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+#cf-studio-root[data-theme="catppuccin"] {
+  --bg: #1e1e2e;
+  --surface: #181825;
+  --surface-elev: #27273a;
+  --surface-hover: #313244;
+  --border: #313244;
+  --text: #cdd6f4;
+  --text-strong: #f5f5ff;
+  --text-muted: #7f849c;
+  --accent: #cba6f7;
+  --accent-bg: rgba(203, 166, 247, 0.15);
+  --accent-border: rgba(203, 166, 247, 0.45);
+  --accent-hover: rgba(203, 166, 247, 0.24);
+  --green: #a6e3a1;
+  --green-solid: #4f9e66;
+  --green-hover: #418756;
+  --red: #f38ba8;
+  --amber: #f9e2af;
+  --purple: #cba6f7;
+  --cyan: #89dceb;
+  --orange: #fab387;
+  --comment: #6c7086;
+  --selection: rgba(203, 166, 247, 0.24);
+  --statement-bg: #1b1b29;
+  --statement-code: #14141f;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+#cf-studio-root[data-theme="nord"] {
+  --bg: #2e3440;
+  --surface: #272c36;
+  --surface-elev: #3b4252;
+  --surface-hover: #434c5e;
+  --border: #434c5e;
+  --text: #d8dee9;
+  --text-strong: #eceff4;
+  --text-muted: #8892a8;
+  --accent: #88c0d0;
+  --accent-bg: rgba(136, 192, 208, 0.15);
+  --accent-border: rgba(136, 192, 208, 0.45);
+  --accent-hover: rgba(136, 192, 208, 0.24);
+  --green: #a3be8c;
+  --green-solid: #5d8a5e;
+  --green-hover: #4e754f;
+  --red: #bf616a;
+  --amber: #ebcb8b;
+  --purple: #b48ead;
+  --cyan: #8fbcbb;
+  --orange: #d08770;
+  --comment: #616e88;
+  --selection: rgba(136, 192, 208, 0.24);
+  --statement-bg: #2b303b;
+  --statement-code: #232831;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+#cf-studio-root[data-theme="gruvbox"] {
+  --bg: #282828;
+  --surface: #1d2021;
+  --surface-elev: #32302f;
+  --surface-hover: #3c3836;
+  --border: #504945;
+  --text: #ebdbb2;
+  --text-strong: #fbf1c7;
+  --text-muted: #a89984;
+  --accent: #fabd2f;
+  --accent-bg: rgba(250, 189, 47, 0.14);
+  --accent-border: rgba(250, 189, 47, 0.45);
+  --accent-hover: rgba(250, 189, 47, 0.22);
+  --green: #b8bb26;
+  --green-solid: #689d6a;
+  --green-hover: #568558;
+  --red: #fb4934;
+  --amber: #fabd2f;
+  --purple: #d3869b;
+  --cyan: #8ec07c;
+  --orange: #fe8019;
+  --comment: #928374;
+  --selection: rgba(250, 189, 47, 0.22);
+  --statement-bg: #242424;
+  --statement-code: #1a1c1d;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.38);
+}
+
 #cf-studio-root[data-theme="light"] {
   /* One Light */
   --bg: #fafafa;
@@ -430,6 +570,34 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   --statement-bg: #ffffff;
   --statement-code: #f0f1f4;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+#cf-studio-root[data-theme="github-light"] {
+  --bg: #ffffff;
+  --surface: #f6f8fa;
+  --surface-elev: #eaeef2;
+  --surface-hover: #dfe5eb;
+  --border: #d0d7de;
+  --text: #24292f;
+  --text-strong: #1b1f24;
+  --text-muted: #57606a;
+  --accent: #0969da;
+  --accent-bg: rgba(9, 105, 218, 0.1);
+  --accent-border: rgba(9, 105, 218, 0.4);
+  --accent-hover: rgba(9, 105, 218, 0.18);
+  --green: #1a7f37;
+  --green-solid: #1f883d;
+  --green-hover: #1a7f37;
+  --red: #cf222e;
+  --amber: #9a6700;
+  --purple: #8250df;
+  --cyan: #0969da;
+  --orange: #bc4c00;
+  --comment: #6e7781;
+  --selection: rgba(9, 105, 218, 0.18);
+  --statement-bg: #ffffff;
+  --statement-code: #f6f8fa;
+  --shadow-sm: 0 1px 2px rgba(27, 31, 36, 0.07);
 }
 
 #cf-studio-root *,
@@ -910,7 +1078,8 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   border-color: rgba(44, 187, 93, 0.4);
 }
 
-#cf-studio-root[data-theme="light"] .cfs-user-status-pill.is-solved {
+#cf-studio-root[data-theme="light"] .cfs-user-status-pill.is-solved,
+#cf-studio-root[data-theme="github-light"] .cfs-user-status-pill.is-solved {
   color: #16a34a;
 }
 
@@ -1201,7 +1370,8 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   color: #fca5a5;
 }
 
-#cf-studio-root[data-theme="light"] .cfs-banner-error {
+#cf-studio-root[data-theme="light"] .cfs-banner-error,
+#cf-studio-root[data-theme="github-light"] .cfs-banner-error {
   color: #991b1b;
 }
 
@@ -1210,7 +1380,8 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   color: #fcd34d;
 }
 
-#cf-studio-root[data-theme="light"] .cfs-banner-warn {
+#cf-studio-root[data-theme="light"] .cfs-banner-warn,
+#cf-studio-root[data-theme="github-light"] .cfs-banner-warn {
   color: #92400e;
 }
 
@@ -1368,7 +1539,7 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   border-radius: 6px;
 }
 
-#cf-studio-root[data-theme="dark"] .problem-statement .tex-formula {
+#cf-studio-root:not([data-theme="light"]):not([data-theme="github-light"]) .problem-statement .tex-formula {
   filter: invert(0.88) hue-rotate(180deg);
 }
 
@@ -1477,7 +1648,8 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   font-weight: 600;
 }
 
-#cf-studio-root[data-theme="light"] .cfs-btn-submit {
+#cf-studio-root[data-theme="light"] .cfs-btn-submit,
+#cf-studio-root[data-theme="github-light"] .cfs-btn-submit {
   color: #16a34a;
 }
 

@@ -158,7 +158,7 @@
     const rect = dockedSlotEl.getBoundingClientRect();
     const box = quickSubmitForm.closest('.sidebox') || quickSubmitForm;
     box.classList.add('cfs-spotlight-submit');
-    document.body.dataset.cfsSubmitTheme = settings.theme === 'light' ? 'light' : 'dark';
+    document.body.dataset.cfsSubmitTheme = isLightTheme(settings.theme) ? 'light' : 'dark';
     document.body.classList.add('cf-studio-submit-docked');
     box.style.setProperty('top', `${Math.round(rect.top)}px`, 'important');
     box.style.setProperty('left', `${Math.round(rect.left)}px`, 'important');
@@ -980,15 +980,19 @@
     }
   }
 
+  const KNOWN_THEMES = ['dark', 'dracula', 'tokyo-night', 'catppuccin', 'nord', 'gruvbox', 'light', 'github-light'];
+  const isLightTheme = (t) => t === 'light' || t === 'github-light';
+
   function applyTheme() {
     if (!root) return;
-    const isLight = settings.theme === 'light';
-    root.dataset.theme = isLight ? 'light' : 'dark';
+    const activeTheme = KNOWN_THEMES.includes(settings.theme) ? settings.theme : 'dark';
+    const isLight = isLightTheme(activeTheme);
+    root.dataset.theme = activeTheme;
     document.body.dataset.cfsSubmitTheme = isLight ? 'light' : 'dark';
     if (themeToggleBtn) {
       themeToggleBtn.setAttribute('aria-checked', String(isLight));
       themeToggleBtn.classList.toggle('is-light', isLight);
-      themeToggleBtn.title = isLight ? 'Switch to One Dark theme' : 'Switch to One Light theme';
+      themeToggleBtn.title = isLight ? 'Switch to dark theme' : 'Switch to light theme';
     }
     applyPreferences();
   }
@@ -1182,10 +1186,17 @@
     themeToggleBtn.setAttribute('aria-label', 'Toggle light and dark theme');
     themeToggleBtn.append(createSunIcon(), createMoonIcon(), createEl('span', 'cfs-toggle-thumb'));
     themeToggleBtn.addEventListener('click', () => {
-      const next = settings.theme === 'light' ? 'dark' : 'light';
-      settings = { ...settings, theme: next };
+      const current = KNOWN_THEMES.includes(settings.theme) ? settings.theme : 'dark';
+      const currentlyLight = isLightTheme(current);
+      const next = currentlyLight
+        ? (settings.lastDarkTheme && !isLightTheme(settings.lastDarkTheme) ? settings.lastDarkTheme : 'dark')
+        : (settings.lastLightTheme && isLightTheme(settings.lastLightTheme) ? settings.lastLightTheme : 'light');
+      const patch = currentlyLight
+        ? { theme: next, lastLightTheme: current }
+        : { theme: next, lastDarkTheme: current };
+      settings = { ...settings, ...patch };
       applyTheme();
-      saveSettings({ theme: next }).catch(() => {});
+      saveSettings(patch).catch(() => {});
     });
     actionsGroup.appendChild(themeToggleBtn);
     applyTheme();
