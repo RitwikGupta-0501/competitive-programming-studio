@@ -364,26 +364,14 @@
   }
 
   function createAtCoderLogo() {
-    const svg = createSvgEl('svg', {
-      viewBox: '0 0 24 24',
-      width: '22',
-      height: '22',
-      fill: 'none',
-      'aria-hidden': 'true',
-      class: 'cfs-atcoder-logo'
-    });
-    // Minimal geometric emblem inspired by AtCoder's crest mark
-    svg.appendChild(createSvgEl('path', {
-      d: 'M12 2.5L21 19.5H16.6L12 10.6L7.4 19.5H3L12 2.5Z',
-      fill: 'currentColor'
-    }));
-    svg.appendChild(createSvgEl('circle', {
-      cx: '12',
-      cy: '16.5',
-      r: '2.1',
-      fill: '#38bdf8'
-    }));
-    return svg;
+    const img = document.createElement('img');
+    img.src = 'https://img.atcoder.jp/assets/logo.png';
+    img.alt = 'AtCoder';
+    img.width = 24;
+    img.height = 24;
+    img.className = 'cfs-atcoder-logo';
+    img.decoding = 'async';
+    return img;
   }
 
   function createCodeforcesLogo() {
