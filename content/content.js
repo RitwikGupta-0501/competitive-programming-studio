@@ -1343,8 +1343,8 @@
 
     const settingsBtn = createEl('button', 'cfs-icon-btn');
     settingsBtn.type = 'button';
-    settingsBtn.title = 'CF Studio Settings & Templates';
-    settingsBtn.setAttribute('aria-label', 'Open CF Studio Settings');
+    settingsBtn.title = 'CP Studio Settings & Templates';
+    settingsBtn.setAttribute('aria-label', 'Open CP Studio Settings');
     settingsBtn.appendChild(createGearIcon());
     settingsBtn.addEventListener('click', () => {
       chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' });
@@ -2053,7 +2053,7 @@
     area.placeholder = 'Write approach ideas, edge cases, complexity notes, or mistakes to remember...';
     area.value = problemNoteText;
 
-    const hint = createEl('span', 'cfs-muted cfs-notes-status', 'Saved locally in CF Studio');
+    const hint = createEl('span', 'cfs-muted cfs-notes-status', 'Saved locally in CP Studio');
 
     area.addEventListener('input', () => {
       problemNoteText = area.value;
@@ -2664,7 +2664,7 @@
 
   function injectFloatingOpenPill() {
     if (document.getElementById('cf-studio-restore-pill')) return;
-    const pill = createEl('button', 'cfs-floating-pill', 'Open CF Studio');
+    const pill = createEl('button', 'cfs-floating-pill', 'Open CP Studio');
     pill.id = 'cf-studio-restore-pill';
     pill.type = 'button';
     pill.addEventListener('click', async () => {

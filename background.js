@@ -606,7 +606,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({
             ok: false,
             needsLogin: true,
-            error: 'Open any Codeforces problem page while logged in so CF Studio can link your account.'
+            error: 'Open any Codeforces problem page while logged in so CP Studio can link your account.'
           });
           return;
         }

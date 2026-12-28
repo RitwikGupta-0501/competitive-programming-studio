@@ -1,14 +1,14 @@
-# Chrome Web Store Listing — CF Studio
+# Chrome Web Store Listing — CP Studio
 
 **Last Updated:** 2026-12-28  
 **Version:** 0.2.0
 
 ## Store Copy
 
-- **Name:** CF Studio — Competitive Programming UI
+- **Name:** CP Studio — Competitive Programming UI
 - **Short Description:** Split-pane editor, sample test runner, timer, notes, Companion Bar, and unified analytics for Codeforces, AtCoder, and CodeChef.
 - **Long Description:**  
-  Upgrade your browser-based competitive programming workflow without installing a local server. CF Studio turns Codeforces (`contest`, `problemset`, `gym`, `group`) and AtCoder problem pages into a clean, resizable split-pane workspace with syntax highlighting, snippets, custom templates, per-problem autosave, and persistent custom test cases. Run samples directly via each judge's custom test tool with side-by-side diffs, track solve time and notes, and review unified progress across Codeforces, AtCoder, and CodeChef in the built-in analytics dashboard. CodeChef pages get a lightweight floating Companion Bar for quick timing, bookmarking, and notes.
+  Upgrade your browser-based competitive programming workflow without installing a local server. CP Studio turns Codeforces (`contest`, `problemset`, `gym`, `group`) and AtCoder problem pages into a clean, resizable split-pane workspace with syntax highlighting, snippets, custom templates, per-problem autosave, and persistent custom test cases. Run samples directly via each judge's custom test tool with side-by-side diffs, track solve time and notes, and review unified progress across Codeforces, AtCoder, and CodeChef in the built-in analytics dashboard. CodeChef pages get a lightweight floating Companion Bar for quick timing, bookmarking, and notes.
 
 ## Permissions Justification
 

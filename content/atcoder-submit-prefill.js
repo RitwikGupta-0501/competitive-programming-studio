@@ -1,4 +1,4 @@
-// CF Studio — Optional one-shot pre-fill helper for AtCoder's native Submit page.
+// CP Studio — Optional one-shot pre-fill helper for AtCoder's native Submit page.
 // Never interacts with, hides, or modifies Cloudflare Turnstile — the user completes
 // verification and presses Submit directly on AtCoder's page.
 
@@ -67,7 +67,7 @@
       const note = document.createElement('div');
       note.id = 'cfs-ac-prefill-note';
       note.textContent =
-        'CF Studio pre-filled your code and language. Complete verification below and click Submit.';
+        'CP Studio pre-filled your code and language. Complete verification below and click Submit.';
       note.style.cssText =
         'margin:0 0 12px;padding:8px 12px;border-radius:6px;background:rgba(44,187,93,0.12);border:1px solid rgba(44,187,93,0.38);color:#1f6f3b;font-size:13px;font-weight:500;';
       form.parentElement?.insertBefore(note, form);

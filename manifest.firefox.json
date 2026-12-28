@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CP Studio",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Clean split-pane editor, timer, notes, Run/Submit, Companion Bar, and unified analytics for Codeforces, AtCoder, and CodeChef — zero local server required.",
   "icons": {
     "16": "assets/icons/icon-16.png",
@@ -57,7 +57,7 @@
   ],
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "CF Studio Settings",
+    "default_title": "CP Studio Settings",
     "default_icon": {
       "16": "assets/icons/icon-16.png",
       "48": "assets/icons/icon-48.png"

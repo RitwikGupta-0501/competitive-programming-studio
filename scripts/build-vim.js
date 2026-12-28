@@ -1,4 +1,4 @@
-// Builds the standalone CF Studio Vim Edition extension into dist/vim/.
+// Builds the standalone CP Studio Vim Edition extension into dist/vim/.
 // Keeps the standard extension's content/editor.bundle.js completely free of Vim.
 
 const fs = require('node:fs');
@@ -80,4 +80,4 @@ execFileSync(
 writeVimManifest('manifest.json', 'manifest.json');
 writeVimManifest('manifest.firefox.json', 'manifest.firefox.json', 'cf-studio-vim@local.dev');
 
-console.log(`Built CF Studio Vim edition at ${path.relative(ROOT, OUT_DIR)}`);
+console.log(`Built CP Studio Vim edition at ${path.relative(ROOT, OUT_DIR)}`);

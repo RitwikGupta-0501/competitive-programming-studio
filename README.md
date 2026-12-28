@@ -1,4 +1,4 @@
-# CF Studio — Competitive Programming UI
+# CP Studio — Competitive Programming UI
 
 A Manifest V3 browser extension that upgrades **Codeforces**, **AtCoder**, and **CodeChef** with a clean split-pane workspace, CodeMirror 6 editor, Companion Bar, and unified analytics dashboard — **no local server required**.
 
@@ -36,4 +36,4 @@ Use [manifest.firefox.json](manifest.firefox.json) (MV3 event-page `background.s
 2. Open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on...** → select `manifest.json`.
 
 ## Separate Vim Edition
-Run `npm run build:vim` to produce a standalone extension in `dist/vim/` with `@replit/codemirror-vim` bundled into `dist/vim/content/editor.bundle.js` and its own name (`CF Studio Vim`) and Firefox ID (`cf-studio-vim@local.dev`), leaving the standard extension lightweight. Load `dist/vim/` unpacked in Chrome/Edge (or swap `dist/vim/manifest.firefox.json` for Firefox).
+Run `npm run build:vim` to produce a standalone extension in `dist/vim/` with `@replit/codemirror-vim` bundled into `dist/vim/content/editor.bundle.js` and its own name (`CP Studio Vim`) and Firefox ID (`cf-studio-vim@local.dev`), leaving the standard extension lightweight. Load `dist/vim/` unpacked in Chrome/Edge (or swap `dist/vim/manifest.firefox.json` for Firefox).

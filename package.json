@@ -1,8 +1,8 @@
 {
   "name": "cf-studio",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
-  "description": "CF Studio — Better Codeforces UI with CodeMirror 6",
+  "description": "CP Studio — Split-pane editor and analytics for Codeforces, AtCoder, and CodeChef",
   "scripts": {
     "build": "esbuild src/editor-entry.js --bundle --minify --format=iife --outfile=content/editor.bundle.js",
     "build:vim": "node scripts/build-vim.js",
