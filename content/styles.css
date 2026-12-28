@@ -897,6 +897,23 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   font-size: inherit !important;
 }
 
+/* Google Code Prettify tokens used in AtCoder Sample Code blocks */
+#cf-studio-root #task-statement .pln { color: var(--text-strong) !important; }
+#cf-studio-root #task-statement .kwd { color: var(--purple) !important; }
+#cf-studio-root #task-statement .str { color: var(--green) !important; }
+#cf-studio-root #task-statement .atv { color: var(--green) !important; }
+#cf-studio-root #task-statement .com { color: var(--comment) !important; font-style: italic !important; }
+#cf-studio-root #task-statement .typ { color: var(--amber) !important; }
+#cf-studio-root #task-statement .lit { color: var(--orange) !important; }
+#cf-studio-root #task-statement .pun,
+#cf-studio-root #task-statement .opn,
+#cf-studio-root #task-statement .clo { color: var(--cyan) !important; }
+#cf-studio-root #task-statement .tag { color: var(--red) !important; }
+#cf-studio-root #task-statement .atn { color: var(--amber) !important; }
+#cf-studio-root #task-statement .dec { color: var(--red) !important; }
+#cf-studio-root #task-statement .var { color: var(--red) !important; }
+#cf-studio-root #task-statement .fun { color: var(--accent) !important; }
+
 #cf-studio-root #task-statement code,
 #cf-studio-root #task-statement kbd,
 #cf-studio-root #task-statement samp {
