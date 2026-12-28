@@ -136,9 +136,10 @@
     : Array.from(document.querySelectorAll('form')).find(
         (f) =>
           f.querySelector('select[name="data.LanguageId"]') &&
-          (f.querySelector('textarea[name="sourceCode"], #sourceCode, #plain-textarea, #editor') ||
-            /\/submit/.test(f.getAttribute('action') || ''))
-      ) || null;
+          (f.querySelector('textarea[name="sourceCode"]') || f.querySelector('#plain-textarea') || f.querySelector('#editor'))
+      ) ||
+      document.querySelector('form.form-horizontal[action*="/submit"]') ||
+      null;
   const quickSubmitParent = quickSubmitForm ? quickSubmitForm.parentElement : null;
   const quickSubmitNextSibling = quickSubmitForm ? quickSubmitForm.nextSibling : null;
   let isQuickSubmitMounted = false;
@@ -163,7 +164,7 @@
     }
 
     const rect = dockedSlotEl.getBoundingClientRect();
-    const box = quickSubmitForm.closest('.sidebox') || quickSubmitForm;
+    const box = (isAtCoder ? quickSubmitForm : quickSubmitForm.closest('.sidebox')) || quickSubmitForm;
     box.classList.add('cfs-spotlight-submit');
     document.body.dataset.cfsSubmitTheme = isLightTheme(settings.theme) ? 'light' : 'dark';
     document.body.classList.add('cf-studio-submit-docked');
@@ -260,16 +261,18 @@
     hiddenCfRows = [];
     // Hide only the redundant language / file-upload / native submit inputs,
     // NEVER hiding any row/container that holds the Turnstile widget or an iframe.
-    const selectors = [
-      'select[name="programTypeId"]',
-      'input[type="file"][name="sourceFile"]',
-      'input[type="submit"]',
-      'button[type="submit"]'
-    ];
+    const selectors = isAtCoder
+      ? ['textarea[name="sourceCode"]', '#plain-textarea', '#editor', '.btn-toggle-editor']
+      : [
+          'select[name="programTypeId"]',
+          'input[type="file"][name="sourceFile"]',
+          'input[type="submit"]',
+          'button[type="submit"]'
+        ];
     for (const sel of selectors) {
       const el = quickSubmitForm.querySelector(sel);
       if (!el) continue;
-      const row = el.closest('tr') || el.closest('.field') || el;
+      const row = el.closest('.form-group') || el.closest('tr') || el.closest('.field') || el;
       const containsTurnstile =
         row !== el &&
         Boolean(row.querySelector('.cf-turnstile, [class*="turnstile"], iframe, [data-sitekey]'));
@@ -1825,21 +1828,24 @@
   function syncQuickSubmitForm() {
     if (!quickSubmitForm) return false;
     const rawCode = getEditorValue();
-    const fileName = getFileNameForLang(currentLangKey);
-
-    const acLangSelect = quickSubmitForm.querySelector('select[name="data.LanguageId"]');
-    if (acLangSelect && langSelect?.value) {
-      acLangSelect.value = langSelect.value;
-      acLangSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
-    const cfLangSelect = quickSubmitForm.querySelector('select[name="programTypeId"]');
-    if (cfLangSelect && langSelect?.value) {
-      cfLangSelect.value = langSelect.value;
-      cfLangSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    }
 
     if (isAtCoder) {
+      const acTaskSelect = quickSubmitForm.querySelector('select[name="data.TaskScreenName"]');
+      if (acTaskSelect && problemInfo.problemKey) {
+        if (Array.from(acTaskSelect.options).some((o) => o.value === problemInfo.problemKey)) {
+          acTaskSelect.value = problemInfo.problemKey;
+          acTaskSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+
+      const acLangSelect = quickSubmitForm.querySelector('select[name="data.LanguageId"]');
+      if (acLangSelect && langSelect?.value) {
+        if (Array.from(acLangSelect.options).some((o) => o.value === String(langSelect.value))) {
+          acLangSelect.value = String(langSelect.value);
+          acLangSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+
       const plainTextarea = quickSubmitForm.querySelector('textarea[name="sourceCode"], #plain-textarea');
       const toggleBtn = quickSubmitForm.querySelector('.btn-toggle-editor');
       if (plainTextarea) {
@@ -1853,17 +1859,18 @@
         plainTextarea.dispatchEvent(new Event('input', { bubbles: true }));
         plainTextarea.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      // Hide AtCoder's redundant in-page code editor row (never hiding Turnstile)
-      const editorRow =
-        quickSubmitForm.querySelector('#sourceCode')?.closest('.form-group') ||
-        quickSubmitForm.querySelector('textarea[name="sourceCode"], #plain-textarea, #editor')?.closest('.form-group');
-      if (
-        editorRow &&
-        !editorRow.querySelector('.cf-turnstile, [class*="turnstile"], iframe[src*="challenges.cloudflare.com"], [data-sitekey]')
-      ) {
-        editorRow.classList.add('cfs-hidden-cf-row');
-        if (!hiddenCfRows.includes(editorRow)) hiddenCfRows.push(editorRow);
-      }
+
+      hideRawQuickSubmitFields();
+      isQuickSubmitMounted = true;
+      return true;
+    }
+
+    const fileName = getFileNameForLang(currentLangKey);
+
+    const cfLangSelect = quickSubmitForm.querySelector('select[name="programTypeId"]');
+    if (cfLangSelect && langSelect?.value) {
+      cfLangSelect.value = langSelect.value;
+      cfLangSelect.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
     const fileInput = quickSubmitForm.querySelector('input[type="file"][name="sourceFile"]');
@@ -1878,9 +1885,7 @@
       }
     }
 
-    if (!isAtCoder) {
-      hideRawQuickSubmitFields();
-    }
+    hideRawQuickSubmitFields();
     isQuickSubmitMounted = true;
     return true;
   }
@@ -2087,17 +2092,12 @@
       return;
     }
 
-    // AtCoder also has an in-page submit form with Cloudflare Turnstile on task pages.
-    // Dock it in place (hiding only AtCoder's redundant editor so the Submission tab
-    // shows the language picker, Turnstile, and Submit button). Fall back to opening
-    // the native /submit page with one-shot pre-fill if no inline form exists.
+    // AtCoder: if the native submit form (div.form-group + Turnstile) is present on the page,
+    // dock it in place over the Submission tab with its native code editor hidden & synced to ours.
+    // Otherwise fall back to opening the native /submit page with one-shot pre-fill.
     if (isAtCoder) {
       navigator.clipboard?.writeText(rawCode).catch(() => {});
       if (quickSubmitForm && openInPlaceQuickSubmit()) {
-        if (runner.getUserHandle() && typeof runner.fetchLatestSubmission === 'function') {
-          const prevSub = await runner.fetchLatestSubmission({ problemInfo });
-          pollAtCoderVerdict(prevSub?.id || null, 0);
-        }
         return;
       }
 

@@ -192,68 +192,6 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit input[type="file"] {
   border-color: #d0d5dd !important;
 }
 
-.cfs-spotlight-submit .cfs-hidden-cf-row {
-  display: none !important;
-}
-
-/* AtCoder docked form-horizontal tweaks inside Submission tab */
-.cfs-spotlight-submit .form-group {
-  flex: 0 0 100% !important;
-  display: flex !important;
-  flex-wrap: wrap !important;
-  align-items: center !important;
-  gap: 10px 14px !important;
-  margin: 0 !important;
-  width: 100% !important;
-}
-
-.cfs-spotlight-submit .control-label {
-  color: var(--text-muted, #abb2bf) !important;
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-  width: auto !important;
-  min-width: 84px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  text-align: right !important;
-}
-
-.cfs-spotlight-submit .form-group > div,
-.cfs-spotlight-submit .form-group > .col-sm-5,
-.cfs-spotlight-submit .form-group > .col-sm-9 {
-  flex: 1 1 auto !important;
-  width: auto !important;
-  padding: 0 !important;
-  float: none !important;
-}
-
-.cfs-spotlight-submit .select2-container {
-  width: 100% !important;
-}
-
-.cfs-spotlight-submit .select2-selection {
-  background: #282c34 !important;
-  color: #e6ebf5 !important;
-  border: 1px solid #3a404d !important;
-  border-radius: 7px !important;
-  min-height: 34px !important;
-}
-
-.cfs-spotlight-submit .select2-selection__rendered {
-  color: #e6ebf5 !important;
-  line-height: 32px !important;
-}
-
-body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .select2-selection {
-  background: #f4f6fa !important;
-  color: #1b1f27 !important;
-  border-color: #d0d5dd !important;
-}
-
-body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .select2-selection__rendered {
-  color: #1b1f27 !important;
-}
-
 .cfs-spotlight-submit form {
   display: flex !important;
   flex-wrap: wrap !important;
@@ -313,7 +251,6 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .select2-selection__re
 }
 
 .cfs-spotlight-submit input[type="submit"],
-.cfs-spotlight-submit button[type="submit"],
 .cfs-spotlight-submit .submit {
   flex: 0 0 auto !important;
   align-self: flex-start !important;
@@ -341,6 +278,104 @@ body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .select2-selection__re
 .cfs-spotlight-submit input[type="submit"]:hover,
 .cfs-spotlight-submit .submit:hover {
   background: #239b4b !important;
+}
+
+/* AtCoder docked native form (Bootstrap .form-group + Turnstile + Submit button) */
+.cfs-spotlight-submit .form-group {
+  flex: 0 0 100% !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px 12px !important;
+  width: 100% !important;
+  margin: 0 0 10px !important;
+  padding: 0 !important;
+}
+
+.cfs-spotlight-submit .form-group .control-label {
+  flex: 0 0 110px !important;
+  width: 110px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  text-align: right !important;
+  color: #abb2bf !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .form-group .control-label {
+  color: #525866 !important;
+}
+
+.cfs-spotlight-submit .form-group > div[class*="col-"],
+.cfs-spotlight-submit .form-group > p {
+  flex: 1 1 200px !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  float: none !important;
+}
+
+.cfs-spotlight-submit button[type="submit"],
+.cfs-spotlight-submit #submit,
+.cfs-spotlight-submit .btn-primary {
+  flex: 0 0 auto !important;
+  align-self: flex-start !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 124px !important;
+  height: 38px !important;
+  line-height: 38px !important;
+  margin: 0 !important;
+  padding: 0 22px !important;
+  box-sizing: border-box !important;
+  background: #2cbb5d !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 8px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.cfs-spotlight-submit button[type="submit"]:hover,
+.cfs-spotlight-submit #submit:hover,
+.cfs-spotlight-submit .btn-primary:hover {
+  background: #239b4b !important;
+}
+
+.cfs-spotlight-submit .select2-container {
+  width: 100% !important;
+}
+
+.cfs-spotlight-submit .select2-selection {
+  background: #282c34 !important;
+  color: #e6ebf5 !important;
+  border: 1px solid #3a404d !important;
+  border-radius: 7px !important;
+  min-height: 34px !important;
+}
+
+.cfs-spotlight-submit .select2-selection__rendered {
+  color: #e6ebf5 !important;
+  line-height: 32px !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .select2-selection {
+  background: #f4f6fa !important;
+  color: #1b1f27 !important;
+  border-color: #d0d5dd !important;
+}
+
+body[data-cfs-submit-theme="light"] .cfs-spotlight-submit .select2-selection__rendered {
+  color: #1b1f27 !important;
 }
 
 .cfs-submit-spotlight-bar {
