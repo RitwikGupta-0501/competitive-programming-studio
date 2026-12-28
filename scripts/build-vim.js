@@ -56,6 +56,14 @@ for (const item of COPY_ITEMS) {
   }
 }
 
+// Swap in emerald-green bracket icons for the Vim edition
+for (const size of [16, 48, 128]) {
+  const vimIcon = path.join(ROOT, 'assets', 'icons', `vim-icon-${size}.png`);
+  if (fs.existsSync(vimIcon)) {
+    fs.copyFileSync(vimIcon, path.join(OUT_DIR, 'assets', 'icons', `icon-${size}.png`));
+  }
+}
+
 const esbuildBin = path.join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild');
 execFileSync(
   esbuildBin,
