@@ -1,11 +1,11 @@
-# Privacy Policy — CF Studio
+# Privacy Policy — CP Studio
 
 **Last updated:** December 28, 2026  
-**Applies to:** CF Studio — Competitive Programming UI and CF Studio Vim — Competitive Programming UI (Chrome & Firefox extensions)
+**Applies to:** CP Studio — Competitive Programming UI and CP Studio Vim — Competitive Programming UI (Chrome & Firefox extensions)
 
 ## Summary
 
-CF Studio is a **local-first, zero-server** browser extension. All of your personal data stays on your device. We do **not** collect, sell, rent, track, or transmit your data to any developer-owned or third-party analytics server.
+CP Studio is a **local-first, zero-server** browser extension. All of your personal data stays on your device. We do **not** collect, sell, rent, track, or transmit your data to any developer-owned or third-party analytics server.
 
 ## Data Stored Locally
 
