@@ -755,8 +755,33 @@
 
   function setBtnLabel(btn, label, iconFactory) {
     btn.replaceChildren();
-    if (iconFactory) btn.appendChild(iconFactory());
-    btn.appendChild(createEl('span', '', label));
+    if (iconFactory) {
+      const slot = createEl('span', 'cfs-btn-icon-slot');
+      const idle = createEl('span', 'cfs-btn-icon-idle');
+      idle.appendChild(iconFactory());
+      const spinner = createEl('span', 'cfs-btn-spinner');
+      spinner.setAttribute('aria-hidden', 'true');
+      slot.append(idle, spinner);
+      btn.appendChild(slot);
+    }
+    btn.appendChild(createEl('span', 'cfs-btn-label', label));
+  }
+
+  function setBtnLoading(btn, isLoading) {
+    if (!btn) return;
+    btn.disabled = Boolean(isLoading);
+    btn.classList.toggle('is-loading', Boolean(isLoading));
+    btn.setAttribute('aria-busy', String(Boolean(isLoading)));
+  }
+
+  function flashBtnResult(btn, kind) {
+    if (!btn) return;
+    btn.classList.remove('is-flash-pass', 'is-flash-fail');
+    void btn.offsetWidth;
+    btn.classList.add(kind === 'pass' ? 'is-flash-pass' : 'is-flash-fail');
+    setTimeout(() => {
+      btn.classList.remove('is-flash-pass', 'is-flash-fail');
+    }, 360);
   }
 
   function createEl(tag, className, text) {
@@ -2049,8 +2074,7 @@
 
     inlineTestError = null;
     isRunningTests = true;
-    runBtn.disabled = true;
-    setBtnLabel(runBtn, 'Running...', createPlayIcon);
+    setBtnLoading(runBtn, true);
     activeBottomTab = 'tests';
     statusBanner.hidden = true;
 
@@ -2114,8 +2138,20 @@
     }
 
     isRunningTests = false;
-    runBtn.disabled = false;
-    setBtnLabel(runBtn, 'Run', createPlayIcon);
+    setBtnLoading(runBtn, false);
+    const hasRunErrorOrFail = samples.some((tc) => {
+      const st = testResults[tc.id]?.status;
+      return st === 'fail' || st === 'error';
+    });
+    const hasAnyPass = samples.some((tc) => {
+      const st = testResults[tc.id]?.status;
+      return st === 'pass' || st === 'done';
+    });
+    if (hasRunErrorOrFail) {
+      flashBtnResult(runBtn, 'fail');
+    } else if (hasAnyPass) {
+      flashBtnResult(runBtn, 'pass');
+    }
   }
 
   async function handleSubmit() {
@@ -2222,8 +2258,7 @@
     }
 
     isSubmitting = true;
-    submitBtn.disabled = true;
-    setBtnLabel(submitBtn, 'Submitting...', createSubmitIcon);
+    setBtnLoading(submitBtn, true);
     activeBottomTab = 'submission';
     lastSubmissionState = {
       kind: 'running',
@@ -2245,8 +2280,7 @@
     });
 
     isSubmitting = false;
-    submitBtn.disabled = false;
-    setBtnLabel(submitBtn, 'Submit', createSubmitIcon);
+    setBtnLoading(submitBtn, false);
 
     if (!res.ok) {
       lastSubmissionState = {

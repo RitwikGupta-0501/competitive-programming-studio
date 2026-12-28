@@ -2486,3 +2486,108 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
     }
   }
 }
+
+/* ==========================================================================
+   Run & Submit Button M3 Morph (zero layout shift)
+   ========================================================================== */
+.cfs-btn-icon-slot {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.cfs-btn-icon-idle,
+.cfs-btn-spinner {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cfs-btn-spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0;
+  transform: scale(0.5);
+  box-sizing: border-box;
+}
+
+.cfs-btn.is-loading .cfs-btn-icon-idle {
+  opacity: 0;
+  transform: scale(0.4) rotate(-45deg);
+}
+
+.cfs-btn.is-loading .cfs-btn-spinner {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cfs-btn {
+    position: relative;
+    overflow: hidden;
+    transition:
+      background-color var(--md-dur-short3) var(--md-ease-standard),
+      color var(--md-dur-short3) var(--md-ease-standard),
+      transform 100ms var(--md-ease-standard);
+  }
+
+  .cfs-btn:not(:disabled):active {
+    transform: scale(0.96);
+  }
+
+  .cfs-btn-icon-idle,
+  .cfs-btn-spinner {
+    transition:
+      opacity var(--md-dur-short4) var(--md-ease-emphasized),
+      transform var(--md-dur-short4) var(--md-ease-emphasized);
+  }
+
+  .cfs-btn.is-loading .cfs-btn-spinner {
+    animation: cfs-m3-spin 750ms linear infinite;
+  }
+
+  .cfs-btn.is-loading::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.14) 50%,
+      transparent 80%
+    );
+    background-size: 200% 100%;
+    animation: cfs-m3-shimmer 1.2s linear infinite;
+    pointer-events: none;
+  }
+
+  .cfs-btn.is-flash-pass {
+    animation: cfs-m3-flash-pass 320ms var(--md-ease-emphasized-decelerate);
+  }
+
+  .cfs-btn.is-flash-fail {
+    animation: cfs-m3-flash-fail 320ms var(--md-ease-emphasized-decelerate);
+  }
+
+  @keyframes cfs-m3-spin {
+    from { transform: scale(1) rotate(0deg); }
+    to { transform: scale(1) rotate(360deg); }
+  }
+
+  @keyframes cfs-m3-flash-pass {
+    0% { box-shadow: 0 0 0 0 rgba(44, 187, 93, 0.55); background-color: rgba(44, 187, 93, 0.22); }
+    100% { box-shadow: 0 0 0 8px rgba(44, 187, 93, 0); }
+  }
+
+  @keyframes cfs-m3-flash-fail {
+    0% { box-shadow: 0 0 0 0 rgba(224, 108, 117, 0.55); background-color: rgba(224, 108, 117, 0.22); }
+    100% { box-shadow: 0 0 0 8px rgba(224, 108, 117, 0); }
+  }
+}
