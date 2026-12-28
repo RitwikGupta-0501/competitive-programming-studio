@@ -45,21 +45,16 @@
 
         <label class="field">
           <span class="label">Theme</span>
-          <select id="opt-theme">
-            <optgroup label="Dark Themes">
-              <option value="dark">One Dark Pro</option>
-              <option value="dracula">Dracula</option>
-              <option value="tokyo-night">Tokyo Night</option>
-              <option value="catppuccin">Catppuccin Mocha</option>
-              <option value="nord">Nord</option>
-              <option value="gruvbox">Gruvbox Dark</option>
-            </optgroup>
-            <optgroup label="Light Themes">
-              <option value="light">One Light</option>
-              <option value="github-light">GitHub Light</option>
-            </optgroup>
-          </select>
+          <select id="opt-theme"></select>
         </label>
+
+        <div class="theme-actions">
+          <button type="button" id="btn-import-theme" class="btn btn-secondary">Import JSON</button>
+          <button type="button" id="btn-export-theme" class="btn btn-secondary">Export Current</button>
+          <input type="file" id="input-import-theme" accept="application/json,.json" hidden />
+        </div>
+        <span id="theme-msg" class="hint" hidden></span>
+        <div id="custom-themes-list" class="custom-themes-list" hidden></div>
 
         <div class="two-col">
           <label class="field">
@@ -353,6 +348,7 @@
     </main>
   </div>
 
+  <script src="../shared/themes.js"></script>
   <script src="../content/templates.js"></script>
   <script src="options.js"></script>
 </body>

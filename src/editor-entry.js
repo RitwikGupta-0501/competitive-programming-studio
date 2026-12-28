@@ -241,8 +241,8 @@ function createSyntaxHighlight(p) {
   );
 }
 
-function createEditorTheme(fontSize, themeKey) {
-  const p = EDITOR_THEMES[themeKey] || EDITOR_THEMES.dark;
+function createEditorTheme(fontSize, themeKey, customPalette) {
+  const p = customPalette || EDITOR_THEMES[themeKey] || EDITOR_THEMES.dark;
   return EditorView.theme({
     '&': {
       height: '100%',
@@ -294,6 +294,15 @@ function createCodeEditor({ parent, initialDoc = '', langKey = 'cpp', options = 
 
   const buildFeatureExtensions = (opts, lKey) => ({
     theme: (() => {
+      if (opts.customTheme && typeof opts.customTheme === 'object') {
+        const p = opts.customTheme;
+        const highlight = p.useOneDark
+          ? oneDark
+          : p.useDefaultLight
+            ? syntaxHighlighting(defaultHighlightStyle, { fallback: true })
+            : createSyntaxHighlight(p);
+        return [highlight, createEditorTheme(opts.fontSize || 13.5, opts.theme, p)];
+      }
       const key = EDITOR_THEMES[opts.theme] ? opts.theme : 'dark';
       const p = EDITOR_THEMES[key];
       const highlight = p.useOneDark

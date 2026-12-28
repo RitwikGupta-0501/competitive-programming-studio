@@ -72,6 +72,8 @@
   };
 
   let settings = { ...DEFAULT_SETTINGS };
+  let customThemes = [];
+  const themesApi = window.CFStudioThemes;
   let samples = runner.parseSampleTests(statementEl);
   let testResults = {};
   let timerState = { elapsedSec: 0, running: false, lastStartedAt: null, pausedForSubmit: false };
@@ -791,14 +793,16 @@
     let timer = null;
 
     try {
-      const [tplRes, draftRes, timerRes] = await Promise.all([
+      const [tplRes, draftRes, timerRes, themeRes] = await Promise.all([
         chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' }),
         chrome.runtime.sendMessage({ type: 'DB_GET_DRAFT', platform: PLATFORM, problemId: problemInfo.problemKey }),
-        chrome.runtime.sendMessage({ type: 'DB_GET_TIMER', platform: PLATFORM, problemId: problemInfo.problemKey })
+        chrome.runtime.sendMessage({ type: 'DB_GET_TIMER', platform: PLATFORM, problemId: problemInfo.problemKey }),
+        chrome.runtime.sendMessage({ type: 'DB_GET_CUSTOM_THEMES' })
       ]);
       if (tplRes?.ok && tplRes.templates) templates = tplRes.templates;
       if (draftRes?.ok && draftRes.draft) draft = draftRes.draft;
       if (timerRes?.ok && timerRes.timer) timer = timerRes.timer;
+      if (themeRes?.ok && Array.isArray(themeRes.themes)) customThemes = themeRes.themes;
     } catch {
       // Fallback to legacy local keys if background is unavailable
       const fallback = await chrome.storage.local.get([draftKey, timerKey]);
@@ -973,21 +977,29 @@
       splitRight.style.flexBasis = `${100 - pct}%`;
     }
     if (codeEditor) {
-      codeEditor.updateOptions(settings);
+      const themeObj = themesApi ? themesApi.resolveTheme(settings.theme, customThemes) : null;
+      const customTheme = themeObj && themesApi ? themesApi.toEditorThemePalette(themeObj) : null;
+      codeEditor.updateOptions({ ...settings, customTheme });
     }
     if (bottomPanelEl && settings.bottomPanelHeight) {
       bottomPanelEl.style.flexBasis = `${Math.max(110, Number(settings.bottomPanelHeight) || 230)}px`;
     }
   }
 
-  const KNOWN_THEMES = ['dark', 'dracula', 'tokyo-night', 'catppuccin', 'nord', 'gruvbox', 'light', 'github-light'];
-  const isLightTheme = (t) => t === 'light' || t === 'github-light';
+  function isLightTheme(themeId) {
+    return themesApi ? themesApi.isLightTheme(themeId, customThemes) : themeId === 'light';
+  }
 
   function applyTheme() {
     if (!root) return;
-    const activeTheme = KNOWN_THEMES.includes(settings.theme) ? settings.theme : 'dark';
-    const isLight = isLightTheme(activeTheme);
-    root.dataset.theme = activeTheme;
+    const themeObj = themesApi ? themesApi.resolveTheme(settings.theme, customThemes) : null;
+    const isLight = themeObj ? themeObj.mode === 'light' : settings.theme === 'light';
+    if (themesApi && themeObj) {
+      themesApi.applyThemeToElement(root, themeObj, 'studio');
+    } else {
+      root.dataset.theme = settings.theme || 'dark';
+      root.dataset.themeMode = isLight ? 'light' : 'dark';
+    }
     document.body.dataset.cfsSubmitTheme = isLight ? 'light' : 'dark';
     if (themeToggleBtn) {
       themeToggleBtn.setAttribute('aria-checked', String(isLight));
@@ -1186,7 +1198,8 @@
     themeToggleBtn.setAttribute('aria-label', 'Toggle light and dark theme');
     themeToggleBtn.append(createSunIcon(), createMoonIcon(), createEl('span', 'cfs-toggle-thumb'));
     themeToggleBtn.addEventListener('click', () => {
-      const current = KNOWN_THEMES.includes(settings.theme) ? settings.theme : 'dark';
+      const activeObj = themesApi ? themesApi.resolveTheme(settings.theme, customThemes) : null;
+      const current = activeObj?.id || settings.theme || 'dark';
       const currentlyLight = isLightTheme(current);
       const next = currentlyLight
         ? (settings.lastDarkTheme && !isLightTheme(settings.lastDarkTheme) ? settings.lastDarkTheme : 'dark')
@@ -1435,11 +1448,13 @@
 
     let draftSaveTimeout = null;
     if (codeMirrorApi?.createCodeEditor) {
+      const initThemeObj = themesApi ? themesApi.resolveTheme(settings.theme, customThemes) : null;
+      const initCustomTheme = initThemeObj && themesApi ? themesApi.toEditorThemePalette(initThemeObj) : null;
       codeEditor = codeMirrorApi.createCodeEditor({
         parent: editorWrap,
         initialDoc,
         langKey: currentLangKey,
-        options: settings,
+        options: { ...settings, customTheme: initCustomTheme },
         onChange: () => {
           clearTimeout(draftSaveTimeout);
           draftSaveTimeout = setTimeout(() => saveDraft(true), 250);
@@ -2380,7 +2395,7 @@
   });
 
   // React to popup & settings page changes live (sync or local)
-  chrome.storage.onChanged.addListener((changes, area) => {
+  chrome.storage.onChanged.addListener(async (changes, area) => {
     if ((area !== 'sync' && area !== 'local') || !changes[STORAGE_SETTINGS_KEY]) return;
     const next = changes[STORAGE_SETTINGS_KEY].newValue || {};
     settings = {
@@ -2388,6 +2403,14 @@
       ...next,
       customTemplates: { ...(settings.customTemplates || {}) }
     };
+    if (typeof next.theme === 'string' && next.theme.startsWith('custom:')) {
+      try {
+        const res = await chrome.runtime.sendMessage({ type: 'DB_GET_CUSTOM_THEMES' });
+        if (res?.ok && Array.isArray(res.themes)) customThemes = res.themes;
+      } catch {
+        // ignore
+      }
+    }
     applyTheme();
     refreshActionTooltips();
     if (settings.enabled && !isStudioActive) {

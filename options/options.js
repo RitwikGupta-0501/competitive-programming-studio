@@ -54,6 +54,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elEnabled = document.getElementById('opt-enabled');
   const elShowTags = document.getElementById('opt-show-tags');
   const elTheme = document.getElementById('opt-theme');
+  const elImportThemeBtn = document.getElementById('btn-import-theme');
+  const elExportThemeBtn = document.getElementById('btn-export-theme');
+  const elImportThemeFile = document.getElementById('input-import-theme');
+  const elThemeMsg = document.getElementById('theme-msg');
+  const elCustomThemesList = document.getElementById('custom-themes-list');
   const elFontSize = document.getElementById('opt-font-size');
   const elTabSize = document.getElementById('opt-tab-size');
   const elLayout = document.getElementById('opt-layout');
@@ -102,9 +107,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const rawPrefs = await readPrefs();
   let dbTemplates = {};
+  let customThemes = [];
   try {
-    const tplRes = await chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' });
+    const [tplRes, themeRes] = await Promise.all([
+      chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' }),
+      chrome.runtime.sendMessage({ type: 'DB_GET_CUSTOM_THEMES' })
+    ]);
     if (tplRes?.ok && tplRes.templates) dbTemplates = tplRes.templates;
+    if (themeRes?.ok && Array.isArray(themeRes.themes)) customThemes = themeRes.themes;
   } catch {
     // ignore
   }
@@ -126,11 +136,137 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, 1800);
   }
 
-  const KNOWN_THEMES = ['dark', 'dracula', 'tokyo-night', 'catppuccin', 'nord', 'gruvbox', 'light', 'github-light'];
-  const isLightTheme = (t) => t === 'light' || t === 'github-light';
+  const themesApi = window.CFStudioThemes;
+  const isLightTheme = (t) => themesApi ? themesApi.isLightTheme(t, customThemes) : t === 'light';
 
   function applyTheme(theme) {
-    document.body.dataset.theme = KNOWN_THEMES.includes(theme) ? theme : 'dark';
+    if (themesApi) {
+      themesApi.applyThemeToElement(document.body, themesApi.resolveTheme(theme, customThemes), 'studio');
+    } else {
+      document.body.dataset.theme = theme || 'dark';
+    }
+  }
+
+  function renderThemeSelect() {
+    if (!themesApi || !elTheme) return;
+    elTheme.replaceChildren();
+    const darkGroup = document.createElement('optgroup');
+    darkGroup.label = 'Dark Themes';
+    const lightGroup = document.createElement('optgroup');
+    lightGroup.label = 'Light Themes';
+    for (const t of themesApi.BUILTIN_THEMES) {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.name;
+      (t.mode === 'light' ? lightGroup : darkGroup).appendChild(opt);
+    }
+    elTheme.append(darkGroup, lightGroup);
+
+    if (customThemes.length > 0) {
+      const customGroup = document.createElement('optgroup');
+      customGroup.label = 'Custom Themes';
+      for (const t of customThemes) {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = `${t.name} (${t.mode})`;
+        customGroup.appendChild(opt);
+      }
+      elTheme.appendChild(customGroup);
+    }
+    const activeObj = themesApi.resolveTheme(settings.theme, customThemes);
+    elTheme.value = activeObj.id;
+  }
+
+  function downloadThemeJson(themeObj) {
+    if (!themesApi || !themeObj) return;
+    const payload = themesApi.toExportableJson(themeObj);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${payload.id || 'theme'}.theme.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function renderCustomThemesList() {
+    if (!elCustomThemesList) return;
+    elCustomThemesList.replaceChildren();
+    if (customThemes.length === 0) {
+      elCustomThemesList.hidden = true;
+      return;
+    }
+    elCustomThemesList.hidden = false;
+    for (const t of customThemes) {
+      const row = document.createElement('div');
+      row.className = 'custom-theme-item';
+      if (settings.theme === t.id) row.classList.add('is-active');
+
+      const info = document.createElement('div');
+      info.className = 'custom-theme-info';
+
+      const swatches = document.createElement('div');
+      swatches.className = 'custom-theme-swatches';
+      for (const color of [t.colors?.bg, t.colors?.surface, t.colors?.accent, t.syntax?.keyword]) {
+        if (!color) continue;
+        const dot = document.createElement('span');
+        dot.className = 'custom-theme-swatch';
+        dot.style.background = color;
+        swatches.appendChild(dot);
+      }
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'custom-theme-name';
+      nameEl.textContent = t.name;
+
+      const modeEl = document.createElement('span');
+      modeEl.className = 'custom-theme-mode';
+      modeEl.textContent = t.mode;
+
+      info.append(swatches, nameEl, modeEl);
+
+      const btns = document.createElement('div');
+      btns.className = 'custom-theme-btns';
+
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = 'btn btn-secondary btn-xs';
+      applyBtn.textContent = settings.theme === t.id ? 'Active' : 'Apply';
+      applyBtn.addEventListener('click', async () => {
+        await save({ theme: t.id }, `Theme: ${t.name}`);
+        renderThemeSelect();
+        renderCustomThemesList();
+      });
+
+      const expBtn = document.createElement('button');
+      expBtn.type = 'button';
+      expBtn.className = 'btn btn-secondary btn-xs';
+      expBtn.textContent = 'Export';
+      expBtn.addEventListener('click', () => {
+        downloadThemeJson(t);
+        showToast(`Exported ${t.name}`);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-secondary btn-xs';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', async () => {
+        await chrome.runtime.sendMessage({ type: 'DB_DELETE_CUSTOM_THEME', id: t.id });
+        customThemes = customThemes.filter((x) => x.id !== t.id);
+        if (settings.theme === t.id) {
+          await save({ theme: t.mode === 'light' ? 'light' : 'dark' }, `Deleted ${t.name}`);
+        } else {
+          showToast(`Deleted ${t.name}`);
+        }
+        renderThemeSelect();
+        renderCustomThemesList();
+      });
+
+      btns.append(applyBtn, expBtn, delBtn);
+      row.append(info, btns);
+      elCustomThemesList.appendChild(row);
+    }
   }
 
   async function save(partial, msg = 'Saved') {
@@ -170,10 +306,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Hydrate controls
+  renderThemeSelect();
+  renderCustomThemesList();
   applyTheme(settings.theme);
   elEnabled.checked = settings.enabled;
   elShowTags.checked = settings.showTags;
-  elTheme.value = settings.theme;
+  elTheme.value = themesApi ? themesApi.resolveTheme(settings.theme, customThemes).id : settings.theme;
   elFontSize.value = String(settings.fontSize);
   elTabSize.value = String(settings.tabSize);
   elLayout.value = settings.layout;
@@ -315,7 +453,47 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Event listeners
   elEnabled.addEventListener('change', () => save({ enabled: elEnabled.checked }));
   elShowTags.addEventListener('change', () => save({ showTags: elShowTags.checked }));
-  elTheme.addEventListener('change', () => save({ theme: elTheme.value }));
+  elTheme.addEventListener('change', async () => {
+    await save({ theme: elTheme.value });
+    renderCustomThemesList();
+  });
+
+  elExportThemeBtn.addEventListener('click', () => {
+    if (!themesApi) return;
+    const activeObj = themesApi.resolveTheme(settings.theme, customThemes);
+    downloadThemeJson(activeObj);
+    showToast(`Exported ${activeObj.name}`);
+  });
+
+  elImportThemeBtn.addEventListener('click', () => {
+    elImportThemeFile.value = '';
+    elImportThemeFile.click();
+  });
+
+  elImportThemeFile.addEventListener('change', async () => {
+    const file = elImportThemeFile.files?.[0];
+    if (!file || !themesApi) return;
+    elThemeMsg.hidden = true;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = themesApi.validateAndNormalizeTheme(parsed);
+      if (!res.ok) {
+        elThemeMsg.textContent = res.error;
+        elThemeMsg.hidden = false;
+        return;
+      }
+      const saveRes = await chrome.runtime.sendMessage({ type: 'DB_SAVE_CUSTOM_THEME', theme: res.theme });
+      if (!saveRes?.ok) throw new Error(saveRes?.error || 'Failed to save theme.');
+      customThemes = [...customThemes.filter((t) => t.id !== res.theme.id), res.theme];
+      await save({ theme: res.theme.id }, `Imported "${res.theme.name}"`);
+      renderThemeSelect();
+      renderCustomThemesList();
+    } catch (err) {
+      elThemeMsg.textContent = err?.message || 'Invalid theme JSON file.';
+      elThemeMsg.hidden = false;
+    }
+  });
   elFontSize.addEventListener('change', () => {
     const val = Math.min(22, Math.max(11, Number(elFontSize.value) || 13.5));
     elFontSize.value = String(val);
@@ -528,10 +706,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       const payload = JSON.parse(text);
       const res = await chrome.runtime.sendMessage({ type: 'DB_IMPORT_USER_DATA', payload });
       if (!res?.ok) throw new Error(res?.error || 'Import failed');
-      const tplRes = await chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' });
+      const [tplRes, themeRes] = await Promise.all([
+        chrome.runtime.sendMessage({ type: 'DB_GET_TEMPLATES' }),
+        chrome.runtime.sendMessage({ type: 'DB_GET_CUSTOM_THEMES' })
+      ]);
       if (tplRes?.ok) {
         settings.customTemplates = tplRes.templates || {};
         elTemplateEditor.value = getEffectiveTemplate(activeTemplateLang);
+      }
+      if (themeRes?.ok && Array.isArray(themeRes.themes)) {
+        customThemes = themeRes.themes;
+        renderThemeSelect();
+        renderCustomThemesList();
+        applyTheme(settings.theme);
       }
       showToast('Backup imported');
     } catch {

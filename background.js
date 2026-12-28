@@ -263,6 +263,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (type === 'DB_GET_CUSTOM_THEMES') {
+        const themes = await DB.getAll('themes');
+        sendResponse({ ok: true, themes });
+        return;
+      }
+
+      if (type === 'DB_SAVE_CUSTOM_THEME') {
+        const theme = message.theme;
+        if (!theme || typeof theme !== 'object' || !theme.id || !theme.name) {
+          throw new Error('Invalid custom theme payload');
+        }
+        const record = {
+          ...theme,
+          id: String(theme.id),
+          builtin: false,
+          updatedAt: Date.now()
+        };
+        await DB.put('themes', record);
+        sendResponse({ ok: true, theme: record });
+        return;
+      }
+
+      if (type === 'DB_DELETE_CUSTOM_THEME') {
+        const id = String(message.id || '');
+        if (!id) throw new Error('Missing theme id');
+        await DB.del('themes', id);
+        sendResponse({ ok: true });
+        return;
+      }
+
       if (type === 'DB_EXPORT_USER_DATA') {
         const payload = await DB.exportUserData();
         sendResponse({ ok: true, payload });

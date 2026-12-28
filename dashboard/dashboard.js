@@ -62,9 +62,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Sync theme
   try {
-    const syncRes = await prefsStorage.get(STORAGE_SETTINGS_KEY);
-    const theme = syncRes[STORAGE_SETTINGS_KEY]?.theme || 'dark';
-    document.body.dataset.theme = theme;
+    const [syncRes, themeRes] = await Promise.all([
+      prefsStorage.get(STORAGE_SETTINGS_KEY),
+      chrome.runtime.sendMessage({ type: 'DB_GET_CUSTOM_THEMES' }).catch(() => null)
+    ]);
+    const themeId = syncRes[STORAGE_SETTINGS_KEY]?.theme || 'dark';
+    const customThemes = themeRes?.ok && Array.isArray(themeRes.themes) ? themeRes.themes : [];
+    const themesApi = window.CFStudioThemes;
+    if (themesApi) {
+      themesApi.applyThemeToElement(document.body, themesApi.resolveTheme(themeId, customThemes), 'studio');
+    } else {
+      document.body.dataset.theme = themeId;
+    }
   } catch {
     document.body.dataset.theme = 'dark';
   }
