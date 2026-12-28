@@ -126,6 +126,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let activeTemplateLang = 'cpp';
   let toastTimeout = null;
+  let lastImportedThemeId = null;
 
   function showToast(msg = 'Saved') {
     elToast.textContent = msg;
@@ -201,6 +202,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const row = document.createElement('div');
       row.className = 'custom-theme-item';
       if (settings.theme === t.id) row.classList.add('is-active');
+      if (lastImportedThemeId === t.id) row.classList.add('is-just-imported');
 
       const info = document.createElement('div');
       info.className = 'custom-theme-info';
@@ -486,9 +488,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       const saveRes = await chrome.runtime.sendMessage({ type: 'DB_SAVE_CUSTOM_THEME', theme: res.theme });
       if (!saveRes?.ok) throw new Error(saveRes?.error || 'Failed to save theme.');
       customThemes = [...customThemes.filter((t) => t.id !== res.theme.id), res.theme];
+      lastImportedThemeId = res.theme.id;
       await save({ theme: res.theme.id }, `Imported "${res.theme.name}"`);
       renderThemeSelect();
       renderCustomThemesList();
+      setTimeout(() => { lastImportedThemeId = null; }, 500);
     } catch (err) {
       elThemeMsg.textContent = err?.message || 'Invalid theme JSON file.';
       elThemeMsg.hidden = false;

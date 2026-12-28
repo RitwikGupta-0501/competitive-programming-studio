@@ -53,6 +53,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   const recRatingFilter = document.getElementById('rec-rating-filter');
   const platformTabs = document.getElementById('platform-tabs');
 
+  let dashTabIndicator = null;
+  function updatePlatformTabIndicator() {
+    if (!platformTabs) return;
+    if (!dashTabIndicator) {
+      dashTabIndicator = document.createElement('span');
+      dashTabIndicator.className = 'dash-tab-indicator';
+      platformTabs.prepend(dashTabIndicator);
+    }
+    const activeBtn = platformTabs.querySelector('.tab-btn.is-active');
+    if (!activeBtn) return;
+    dashTabIndicator.style.width = `${activeBtn.offsetWidth}px`;
+    dashTabIndicator.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+  }
+  window.addEventListener('resize', updatePlatformTabIndicator);
+  requestAnimationFrame(updatePlatformTabIndicator);
+  platformTabs?.addEventListener('click', () => {
+    requestAnimationFrame(updatePlatformTabIndicator);
+  });
+
   let combinedPayload = { platforms: {}, merged: null, errors: {} };
   let currentAnalytics = null;
   let userData = { notes: [], bookmarks: [], timeSpent: [], problems: [] };

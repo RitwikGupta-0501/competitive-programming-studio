@@ -1159,7 +1159,9 @@
     const streakPill = createEl('button', 'cfs-streak-pill');
     streakPill.type = 'button';
     streakPill.title = 'Current daily streak — click to open Analytics Dashboard';
-    streakPill.appendChild(createFlameIcon());
+    const flameIcon = createFlameIcon();
+    flameIcon.classList.add('cfs-flame-icon');
+    streakPill.appendChild(flameIcon);
     streakCountEl = createEl('span', 'cfs-streak-count', '0');
     streakPill.appendChild(streakCountEl);
     streakPill.addEventListener('click', () => {
@@ -1225,6 +1227,9 @@
     bookmarkBtn.addEventListener('click', async () => {
       isBookmarked = !isBookmarked;
       renderBookmarkButton();
+      bookmarkBtn.classList.remove('is-popping');
+      void bookmarkBtn.offsetWidth;
+      bookmarkBtn.classList.add('is-popping');
       try {
         await chrome.runtime.sendMessage({
           type: 'DB_SET_BOOKMARK',
@@ -1333,21 +1338,26 @@
       metaPillsRow.appendChild(createEl('span', 'cfs-meta-pill', domDetails.memoryLimit));
     }
 
+    const tagsAccordion = createEl('div', 'cfs-tags-accordion');
+    if (settings.showTags) tagsAccordion.classList.add('is-open');
+    const tagsInner = createEl('div', 'cfs-tags-inner');
+
     tagsToggleBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn', settings.showTags ? 'Hide tags' : 'Tags');
     tagsToggleBtn.type = 'button';
     tagsToggleBtn.addEventListener('click', async () => {
       const next = !settings.showTags;
       await saveSettings({ showTags: next });
-      tagsContainer.hidden = !next;
+      tagsAccordion.classList.toggle('is-open', next);
       tagsToggleBtn.textContent = next ? 'Hide tags' : 'Tags';
     });
     metaPillsRow.appendChild(tagsToggleBtn);
     metaHeader.appendChild(metaPillsRow);
 
     tagsContainer = createEl('div', 'cfs-tags-row');
-    tagsContainer.hidden = !settings.showTags;
     renderTags(domDetails.domTags);
-    metaHeader.appendChild(tagsContainer);
+    tagsInner.appendChild(tagsContainer);
+    tagsAccordion.appendChild(tagsInner);
+    metaHeader.appendChild(tagsAccordion);
 
     // Optional banner for errors / fallbacks
     statusBanner = createEl('div', 'cfs-banner');
@@ -1519,6 +1529,7 @@
     hDivider = createEl('div', 'cfs-h-divider');
     hDivider.title = 'Drag to resize test cases panel';
     const tabBar = createEl('div', 'cfs-tab-bar');
+    const tabIndicator = createEl('span', 'cfs-tab-indicator');
 
     const testsTabBtn = createEl('button', 'cfs-tab-btn is-active', `Test Cases (${samples.length})`);
     testsTabBtn.type = 'button';
@@ -1527,11 +1538,24 @@
     const notesTabBtn = createEl('button', 'cfs-tab-btn', 'Notes');
     notesTabBtn.type = 'button';
 
+    function updateTabIndicator() {
+      const activeBtn =
+        activeBottomTab === 'submission'
+          ? subTabBtn
+          : activeBottomTab === 'notes'
+            ? notesTabBtn
+            : testsTabBtn;
+      if (!activeBtn || !tabIndicator) return;
+      tabIndicator.style.width = `${activeBtn.offsetWidth}px`;
+      tabIndicator.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+    }
+
     function setBottomTab(tab) {
       activeBottomTab = tab;
       testsTabBtn.classList.toggle('is-active', tab === 'tests');
       subTabBtn.classList.toggle('is-active', tab === 'submission');
       notesTabBtn.classList.toggle('is-active', tab === 'notes');
+      updateTabIndicator();
       if (tab !== 'submission' && isDockingSubmit) {
         document.body.classList.remove('cf-studio-submit-docked');
         resumeTimerIfPausedForSubmit();
@@ -1543,6 +1567,7 @@
     }
     jumpToNotesFn = () => setBottomTab('notes');
     jumpToSubmissionFn = () => setBottomTab('submission');
+    window.addEventListener('resize', updateTabIndicator);
 
     const addCaseBtn = createEl('button', 'cfs-ghost-btn cfs-small-btn cfs-add-case-btn', '+ Custom Test');
     addCaseBtn.type = 'button';
@@ -1565,7 +1590,8 @@
     subTabBtn.addEventListener('click', () => setBottomTab('submission'));
     notesTabBtn.addEventListener('click', () => setBottomTab('notes'));
 
-    tabBar.append(testsTabBtn, subTabBtn, notesTabBtn, addCaseBtn);
+    tabBar.append(tabIndicator, testsTabBtn, subTabBtn, notesTabBtn, addCaseBtn);
+    requestAnimationFrame(updateTabIndicator);
     bottomBody = createEl('div', 'cfs-bottom-body');
     bottomPanel.append(tabBar, bottomBody);
 
@@ -1597,6 +1623,8 @@
     let dragging = false;
     hDivider.addEventListener('mousedown', (e) => {
       dragging = true;
+      hDivider.classList.add('is-dragging');
+      bottomPanel.classList.add('is-dragging');
       e.preventDefault();
       document.body.style.cursor = 'row-resize';
       document.body.style.userSelect = 'none';
@@ -1615,6 +1643,8 @@
     window.addEventListener('mouseup', () => {
       if (!dragging) return;
       dragging = false;
+      hDivider.classList.remove('is-dragging');
+      bottomPanel.classList.remove('is-dragging');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
       const h = Math.round(bottomPanel.getBoundingClientRect().height);
@@ -1628,6 +1658,8 @@
     let dragging = false;
     divider.addEventListener('mousedown', (e) => {
       dragging = true;
+      divider.classList.add('is-dragging');
+      splitPane.classList.add('is-dragging');
       e.preventDefault();
       document.body.style.cursor = 'col-resize';
       document.body.style.userSelect = 'none';
@@ -1646,6 +1678,8 @@
     window.addEventListener('mouseup', () => {
       if (!dragging) return;
       dragging = false;
+      divider.classList.remove('is-dragging');
+      splitPane.classList.remove('is-dragging');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     });
