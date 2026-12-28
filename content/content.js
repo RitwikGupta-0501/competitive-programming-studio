@@ -2047,6 +2047,46 @@
       return;
     }
 
+    // AtCoder also requires Cloudflare Turnstile on its native /submit page.
+    // Copy to clipboard, stash for one-shot pre-fill on the native page, open it,
+    // and auto-poll /submissions/me for the live verdict once the user submits.
+    if (isAtCoder) {
+      navigator.clipboard?.writeText(rawCode).catch(() => {});
+      const submitUrl = `https://atcoder.jp/contests/${encodeURIComponent(problemInfo.contestId)}/submit?taskScreenName=${encodeURIComponent(problemInfo.problemKey)}`;
+      try {
+        await chrome.storage.local.set({
+          cfStudioPendingAtCoderSubmit: {
+            contestId: problemInfo.contestId,
+            taskScreenName: problemInfo.problemKey,
+            languageId: langSelect.value,
+            sourceCode: rawCode,
+            createdAt: Date.now()
+          }
+        });
+      } catch {
+        // clipboard still has the code
+      }
+
+      window.open(submitUrl, '_blank', 'noopener');
+
+      activeBottomTab = 'submission';
+      lastSubmissionState = {
+        kind: 'running',
+        title: 'VERIFICATION REQUIRED',
+        detail:
+          'AtCoder requires a Turnstile check to submit. Your code and language have been pre-filled (and copied to clipboard) on the native Submit page — complete verification there and press Submit.',
+        url: submitUrl,
+        linkLabel: 'Open AtCoder Submit Page ↗'
+      };
+      renderBottomPanel();
+
+      if (runner.getUserHandle() && typeof runner.fetchLatestSubmission === 'function') {
+        const prevSub = await runner.fetchLatestSubmission({ problemInfo });
+        pollAtCoderVerdict(prevSub?.id || null, 0);
+      }
+      return;
+    }
+
     isSubmitting = true;
     submitBtn.disabled = true;
     setBtnLabel(submitBtn, 'Submitting...', createSubmitIcon);
@@ -2109,9 +2149,9 @@
 
   async function pollAtCoderVerdict(prevId, attempt) {
     clearTimeout(pollTimeoutId);
-    if (attempt > 30) return;
+    if (attempt > 60) return;
 
-    const delays = [700, 900, 1200, 1500, 2000];
+    const delays = [1000, 1200, 1500, 2000, 2500];
     const sub = await runner.fetchLatestSubmission({ problemInfo });
     if (sub && sub.id !== prevId) {
       const verdict = sub.verdict || 'WJ';

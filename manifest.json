@@ -73,6 +73,15 @@
         "content/companion.css"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://atcoder.jp/contests/*/submit*"
+      ],
+      "js": [
+        "content/atcoder-submit-prefill.js"
+      ],
+      "run_at": "document_idle"
     }
   ]
 }
