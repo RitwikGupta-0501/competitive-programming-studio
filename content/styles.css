@@ -664,7 +664,7 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   color: var(--text-strong);
 }
 
-/* AtCoder #task-statement clean styling */
+/* AtCoder #task-statement clean styling (overrides Bootstrap light-mode defaults) */
 #cf-studio-root #task-statement {
   font-family: inherit !important;
   font-size: 14.5px !important;
@@ -672,35 +672,183 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
   color: var(--text) !important;
 }
 
-#cf-studio-root #task-statement h3 {
-  font-size: 15px !important;
-  font-weight: 700 !important;
-  margin: 18px 0 6px !important;
-  color: var(--text-strong) !important;
+#cf-studio-root #task-statement p,
+#cf-studio-root #task-statement li,
+#cf-studio-root #task-statement div,
+#cf-studio-root #task-statement section,
+#cf-studio-root #task-statement .part {
+  color: inherit;
 }
 
-#cf-studio-root #task-statement pre {
+#cf-studio-root #task-statement h2,
+#cf-studio-root #task-statement h3,
+#cf-studio-root #task-statement h4,
+#cf-studio-root #task-statement h5 {
+  color: var(--text-strong) !important;
+  font-weight: 700 !important;
+}
+
+#cf-studio-root #task-statement h3 {
+  font-size: 15px !important;
+  margin: 18px 0 6px !important;
+}
+
+#cf-studio-root #task-statement a {
+  color: var(--accent) !important;
+  text-decoration: underline !important;
+}
+
+#cf-studio-root #task-statement a:hover {
+  opacity: 0.85;
+}
+
+#cf-studio-root #task-statement pre,
+#cf-studio-root #task-statement pre.prettyprint,
+#cf-studio-root #task-statement pre[class*="language-"] {
   background: var(--statement-code) !important;
+  background-color: var(--statement-code) !important;
   color: var(--text-strong) !important;
   border: 1px solid var(--border) !important;
   border-radius: 6px !important;
   padding: 10px 12px !important;
   font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace !important;
   font-size: 13px !important;
-  overflow-x: auto;
+  line-height: 1.5 !important;
+  overflow-x: auto !important;
+  box-shadow: none !important;
 }
 
-#cf-studio-root #task-statement code {
-  background: var(--statement-code);
-  color: var(--text-strong);
-  padding: 1px 5px;
-  border-radius: 4px;
+#cf-studio-root #task-statement pre code,
+#cf-studio-root #task-statement pre samp {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: inherit !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  font-size: inherit !important;
+}
+
+#cf-studio-root #task-statement code,
+#cf-studio-root #task-statement kbd,
+#cf-studio-root #task-statement samp {
+  background: var(--statement-code) !important;
+  background-color: var(--statement-code) !important;
+  color: var(--text-strong) !important;
+  border: 1px solid var(--border) !important;
+  padding: 1px 5px !important;
+  border-radius: 4px !important;
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace !important;
+  font-size: 0.9em !important;
+  box-shadow: none !important;
+}
+
+#cf-studio-root #task-statement var {
+  color: var(--text-strong) !important;
+  font-family: inherit;
+}
+
+#cf-studio-root #task-statement table,
+#cf-studio-root #task-statement table.table {
+  width: auto !important;
+  max-width: 100% !important;
+  border-collapse: collapse !important;
+  background: var(--surface) !important;
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  margin: 12px 0 !important;
+}
+
+#cf-studio-root #task-statement thead,
+#cf-studio-root #task-statement thead tr,
+#cf-studio-root #task-statement thead th,
+#cf-studio-root #task-statement th {
+  background: var(--surface-elev) !important;
+  background-color: var(--surface-elev) !important;
+  color: var(--text-strong) !important;
+  border: 1px solid var(--border) !important;
+  padding: 7px 12px !important;
+  font-weight: 600 !important;
+}
+
+#cf-studio-root #task-statement tbody,
+#cf-studio-root #task-statement tbody tr,
+#cf-studio-root #task-statement td {
+  background: var(--surface) !important;
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  padding: 7px 12px !important;
+}
+
+#cf-studio-root #task-statement .table-striped > tbody > tr:nth-of-type(odd),
+#cf-studio-root #task-statement .table-striped > tbody > tr:nth-of-type(odd) > td {
+  background: var(--bg) !important;
+  background-color: var(--bg) !important;
+}
+
+#cf-studio-root #task-statement .table-hover > tbody > tr:hover > td,
+#cf-studio-root #task-statement .table-hover > tbody > tr:hover > th {
+  background: var(--surface-hover) !important;
+  background-color: var(--surface-hover) !important;
+}
+
+#cf-studio-root #task-statement blockquote,
+#cf-studio-root #task-statement .well,
+#cf-studio-root #task-statement .panel,
+#cf-studio-root #task-statement .panel-default,
+#cf-studio-root #task-statement .panel-body,
+#cf-studio-root #task-statement .io-style {
+  background: var(--surface) !important;
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+  box-shadow: none !important;
+}
+
+#cf-studio-root #task-statement .panel-heading {
+  background: var(--surface-elev) !important;
+  background-color: var(--surface-elev) !important;
+  color: var(--text-strong) !important;
+  border-color: var(--border) !important;
+}
+
+#cf-studio-root #task-statement .btn,
+#cf-studio-root #task-statement .btn-default,
+#cf-studio-root #task-statement .btn-copy {
+  background: var(--surface-elev) !important;
+  background-color: var(--surface-elev) !important;
+  background-image: none !important;
+  color: var(--text-strong) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+#cf-studio-root #task-statement .btn:hover,
+#cf-studio-root #task-statement .btn-default:hover,
+#cf-studio-root #task-statement .btn-copy:hover {
+  background: var(--surface-hover) !important;
+  background-color: var(--surface-hover) !important;
+  color: var(--text-strong) !important;
+}
+
+#cf-studio-root #task-statement .katex,
+#cf-studio-root #task-statement .MathJax,
+#cf-studio-root #task-statement .MathJax_Display {
+  color: var(--text-strong) !important;
+}
+
+#cf-studio-root #task-statement img {
+  max-width: 100%;
+  height: auto;
 }
 
 #cf-studio-root #task-statement hr {
-  border: none;
-  border-top: 1px solid var(--border);
-  margin: 16px 0;
+  border: none !important;
+  border-top: 1px solid var(--border) !important;
+  margin: 16px 0 !important;
 }
 
 .cfs-logo-link {
