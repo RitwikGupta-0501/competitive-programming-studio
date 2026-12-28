@@ -1624,6 +1624,62 @@
     splitPane.append(splitLeft, divider, splitRight);
     root.append(topbar, statusBanner, splitPane);
 
+    // Fix native example Copy buttons inside moved problem statements (CF .input-output-copier & AC .btn-copy)
+    // so clicking Copy copies the actual <pre> content instead of the button text "Copy".
+    statementEl.addEventListener(
+      'click',
+      (e) => {
+        const copyBtn = e.target.closest?.('.input-output-copier, .btn-copy');
+        if (!copyBtn) return;
+
+        let pre = null;
+        const targetSel = copyBtn.getAttribute('data-target');
+        if (targetSel) {
+          try {
+            pre = document.querySelector(targetSel) || statementEl.querySelector(targetSel);
+          } catch {
+            pre = null;
+          }
+        }
+        if (!pre) {
+          const box = copyBtn.closest('.input, .output, section, .part, .div-btn-copy')?.parentElement;
+          pre =
+            copyBtn.closest('.input, .output')?.querySelector('pre') ||
+            copyBtn.closest('section, .part')?.querySelector('pre') ||
+            box?.querySelector('pre') ||
+            null;
+        }
+        if (!pre) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        // Preserve line breaks for Codeforces' multi-line <div class="test-example-line"> markup
+        const lineDivs = pre.querySelectorAll('.test-example-line');
+        let text = '';
+        if (lineDivs.length > 0) {
+          text = Array.from(lineDivs)
+            .map((d) => (d.textContent || '').replace(/\r/g, ''))
+            .join('\n');
+        } else {
+          const clone = pre.cloneNode(true);
+          clone.querySelectorAll('.btn-copy, .input-output-copier').forEach((n) => n.remove());
+          clone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+          text = (clone.textContent || '').replace(/\r/g, '').replace(/\n+$/, '');
+        }
+
+        navigator.clipboard?.writeText(text).then(() => {
+          const orig = copyBtn.dataset.origLabel || copyBtn.textContent;
+          copyBtn.dataset.origLabel = orig;
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => {
+            if (copyBtn.dataset.origLabel) copyBtn.textContent = copyBtn.dataset.origLabel;
+          }, 1200);
+        }).catch(() => {});
+      },
+      true
+    );
+
     setupDividerDrag(splitPane);
     setupHorizontalDividerDrag(splitRight, bottomPanel);
     applyPreferences();
@@ -2186,6 +2242,8 @@
       navigator.clipboard?.writeText(rawCode).catch(() => {});
       syncQuickSubmitForm();
       if (hasTurnstileToken(quickSubmitForm)) {
+        isSubmitting = true;
+        setBtnLoading(submitBtn, true);
         activeBottomTab = 'submission';
         lastSubmissionState = {
           kind: 'running',
@@ -2194,8 +2252,22 @@
         };
         renderBottomPanel();
         if (triggerNativeSubmit(quickSubmitForm)) {
+          // Reset loading state after a short safety timeout in case the native page doesn't navigate
+          setTimeout(() => {
+            if (isSubmitting) {
+              isSubmitting = false;
+              setBtnLoading(submitBtn, false);
+            }
+          }, 8000);
           return;
         }
+        isSubmitting = false;
+        setBtnLoading(submitBtn, false);
+      }
+      if (submitBtn) {
+        submitBtn.classList.remove('is-popping');
+        void submitBtn.offsetWidth;
+        submitBtn.classList.add('is-popping');
       }
       if (openInPlaceQuickSubmit()) {
         return;
