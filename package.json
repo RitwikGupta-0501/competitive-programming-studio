@@ -1,6 +1,6 @@
 {
   "name": "cf-studio",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "CF Studio — Better Codeforces UI with CodeMirror 6",
   "scripts": {
