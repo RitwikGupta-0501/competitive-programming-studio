@@ -365,10 +365,11 @@
 
   function createAtCoderLogo() {
     const img = document.createElement('img');
-    img.src = 'https://img.atcoder.jp/assets/logo.png';
+    const isLight = isLightTheme(settings.theme);
+    img.src = chrome.runtime.getURL(isLight ? 'assets/atcoder-logo.png' : 'assets/atcoder-logo-dark.png');
     img.alt = 'AtCoder';
-    img.width = 24;
-    img.height = 24;
+    img.width = 26;
+    img.height = 26;
     img.className = 'cfs-atcoder-logo';
     img.decoding = 'async';
     return img;
@@ -1043,6 +1044,10 @@
       root.dataset.themeMode = isLight ? 'light' : 'dark';
     }
     document.body.dataset.cfsSubmitTheme = isLight ? 'light' : 'dark';
+    const acLogo = root.querySelector('.cfs-atcoder-logo');
+    if (acLogo && acLogo.tagName === 'IMG') {
+      acLogo.src = chrome.runtime.getURL(isLight ? 'assets/atcoder-logo.png' : 'assets/atcoder-logo-dark.png');
+    }
     if (themeToggleBtn) {
       themeToggleBtn.setAttribute('aria-checked', String(isLight));
       themeToggleBtn.classList.toggle('is-light', isLight);

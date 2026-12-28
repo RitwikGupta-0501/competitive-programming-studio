@@ -30,6 +30,17 @@
     }
   },
   "options_page": "options/options.html",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/*.png"
+      ],
+      "matches": [
+        "https://atcoder.jp/*",
+        "https://codeforces.com/*"
+      ]
+    }
+  ],
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "CF Studio Settings"

@@ -829,13 +829,9 @@ body[data-cfs-submit-theme="light"] .cfs-submit-spotlight-bar .cfs-ghost-btn {
 
 .cfs-atcoder-logo {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
-}
-
-#cf-studio-root[data-theme-mode="dark"] .cfs-atcoder-logo {
-  filter: invert(1) brightness(1.1);
 }
 
 /* AtCoder #task-statement clean styling (overrides Bootstrap light-mode defaults) */
