@@ -150,29 +150,78 @@
   let isDockingSubmit = false;
   let dockedSlotEl = null;
 
+  function hasTurnstileToken(form) {
+    if (!form) return false;
+    const tokenInputs = form.querySelectorAll(
+      'input[name="cf-turnstile-response"], input[name="turnstileToken"]'
+    );
+    for (const inp of tokenInputs) {
+      if (typeof inp.value === 'string' && inp.value.trim().length > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function triggerNativeSubmit(form) {
+    if (!form) return false;
+    const btn = form.querySelector('input[type="submit"], button[type="submit"], #submit, .submit');
+    if (btn) {
+      btn.click();
+      return true;
+    }
+    if (typeof form.requestSubmit === 'function') {
+      form.requestSubmit();
+      return true;
+    }
+    return false;
+  }
+
+  function ensurePopoverBackdrop() {
+    if (!submitBackdrop) {
+      submitBackdrop = createEl('div', 'cfs-submit-popover-backdrop');
+      submitBackdrop.hidden = true;
+      submitBackdrop.addEventListener('click', () => {
+        closeInPlaceQuickSubmit();
+      });
+      document.body.appendChild(submitBackdrop);
+    }
+    return submitBackdrop;
+  }
+
   function positionDockedQuickSubmit() {
-    if (!isDockingSubmit || !quickSubmitForm || !dockedSlotEl || activeBottomTab !== 'submission') {
-      document.body.classList.remove('cf-studio-submit-docked');
+    if (!isDockingSubmit || !quickSubmitForm || !submitBtn) {
+      document.body.classList.remove('cf-studio-submit-docked', 'cf-studio-submit-popover');
       document.querySelectorAll('.cfs-spotlight-submit').forEach((el) => {
         el.classList.remove('cfs-spotlight-submit');
         el.style.top = '';
         el.style.left = '';
         el.style.width = '';
         el.style.height = '';
+        el.style.maxHeight = '';
+        el.style.transform = '';
       });
+      if (submitBackdrop) submitBackdrop.hidden = true;
       return;
     }
 
-    const rect = dockedSlotEl.getBoundingClientRect();
     const box = (isAtCoder ? quickSubmitForm : quickSubmitForm.closest('.sidebox')) || quickSubmitForm;
     box.classList.add('cfs-spotlight-submit');
     document.body.dataset.cfsSubmitTheme = isLightTheme(settings.theme) ? 'light' : 'dark';
-    document.body.classList.add('cf-studio-submit-docked');
-    box.style.setProperty('top', `${Math.round(rect.top)}px`, 'important');
-    box.style.setProperty('left', `${Math.round(rect.left)}px`, 'important');
-    box.style.setProperty('width', `${Math.round(rect.width)}px`, 'important');
-    box.style.setProperty('height', `${Math.round(rect.height)}px`, 'important');
-    box.style.setProperty('max-height', `${Math.round(rect.height)}px`, 'important');
+    document.body.classList.remove('cf-studio-submit-docked');
+    document.body.classList.add('cf-studio-submit-popover');
+
+    const btnRect = submitBtn.getBoundingClientRect();
+    const popWidth = 340;
+    const rawLeft = btnRect.left + btnRect.width / 2 - popWidth / 2;
+    const left = Math.max(12, Math.min(window.innerWidth - popWidth - 12, Math.round(rawLeft)));
+    const top = Math.round(btnRect.bottom + 8);
+
+    box.style.setProperty('top', `${top}px`, 'important');
+    box.style.setProperty('left', `${left}px`, 'important');
+    box.style.setProperty('width', `${popWidth}px`, 'important');
+    box.style.setProperty('height', 'auto', 'important');
+    box.style.setProperty('max-height', `${Math.max(220, window.innerHeight - top - 16)}px`, 'important');
     box.style.setProperty('transform', 'none', 'important');
     markQuickSubmitActionRow();
   }
@@ -218,17 +267,8 @@
   function openInPlaceQuickSubmit() {
     if (!quickSubmitForm) return false;
     syncQuickSubmitForm();
-    unhideRawQuickSubmitFields();
     isDockingSubmit = true;
-    activeBottomTab = 'submission';
-    if (bottomPanelEl && bottomPanelEl.getBoundingClientRect().height < 330) {
-      bottomPanelEl.style.flexBasis = '350px';
-    }
-    if (jumpToSubmissionFn) {
-      jumpToSubmissionFn();
-    } else {
-      renderBottomPanel();
-    }
+    ensurePopoverBackdrop().hidden = false;
     requestAnimationFrame(() => {
       positionDockedQuickSubmit();
       setTimeout(positionDockedQuickSubmit, 60);
@@ -238,7 +278,7 @@
 
   function closeInPlaceQuickSubmit() {
     isDockingSubmit = false;
-    document.body.classList.remove('cf-studio-submit-open', 'cf-studio-submit-docked');
+    document.body.classList.remove('cf-studio-submit-open', 'cf-studio-submit-docked', 'cf-studio-submit-popover');
     document.querySelectorAll('.cfs-spotlight-submit').forEach((el) => {
       el.classList.remove('cfs-spotlight-submit');
       el.style.top = '';
@@ -246,6 +286,7 @@
       el.style.width = '';
       el.style.height = '';
       el.style.maxHeight = '';
+      el.style.transform = '';
     });
     if (submitOverlayBar) submitOverlayBar.hidden = true;
     if (submitBackdrop) submitBackdrop.hidden = true;
@@ -262,12 +303,17 @@
     // Hide only the redundant language / file-upload / native submit inputs,
     // NEVER hiding any row/container that holds the Turnstile widget or an iframe.
     const selectors = isAtCoder
-      ? ['textarea[name="sourceCode"]', '#plain-textarea', '#editor', '.btn-toggle-editor']
+      ? [
+          'select[name="data.TaskScreenName"]',
+          'select[name="data.LanguageId"]',
+          'textarea[name="sourceCode"]',
+          '#plain-textarea',
+          '#editor',
+          '.btn-toggle-editor'
+        ]
       : [
           'select[name="programTypeId"]',
-          'input[type="file"][name="sourceFile"]',
-          'input[type="submit"]',
-          'button[type="submit"]'
+          'input[type="file"][name="sourceFile"]'
         ];
     for (const sel of selectors) {
       const el = quickSubmitForm.querySelector(sel);
@@ -1891,13 +1937,7 @@
   }
 
   function renderSubmissionTab() {
-    if (isDockingSubmit && quickSubmitForm) {
-      dockedSlotEl = createEl('div', 'cfs-submit-slot');
-      bottomBody.appendChild(dockedSlotEl);
-      requestAnimationFrame(positionDockedQuickSubmit);
-    } else {
-      dockedSlotEl = null;
-    }
+    dockedSlotEl = null;
 
     if (lastSubmissionState) {
       const card = createEl('div', 'cfs-sub-card');
@@ -2066,17 +2106,41 @@
       return;
     }
 
+    // If popover is already open and Turnstile isn't completed yet, toggle it closed
+    if (isDockingSubmit && quickSubmitForm && !hasTurnstileToken(quickSubmitForm)) {
+      closeInPlaceQuickSubmit();
+      return;
+    }
+
     // Auto-pause timer while submitting; commit on Accepted, resume if back on problem
     pauseTimerForSubmit();
 
-    // On Codeforces, spotlight the REAL, UNMOVED Quick Submit form in place
-    // so Codeforces' native Turnstile widget stays live and never gets detached.
-    if (!isAtCoder) {
+    // If the native form is mounted in the page (Codeforces Quick Submit or AtCoder in-page submit):
+    // 1. Sync latest code & language into the unmoved form.
+    // 2. If Turnstile is already completed, click the native Submit button immediately (1-click submit!).
+    // 3. Otherwise, expand a compact popover directly below the top-bar Submit button showing Turnstile + Submit.
+    if (quickSubmitForm) {
       navigator.clipboard?.writeText(rawCode).catch(() => {});
-      if (quickSubmitForm && openInPlaceQuickSubmit()) {
+      syncQuickSubmitForm();
+      if (hasTurnstileToken(quickSubmitForm)) {
+        activeBottomTab = 'submission';
+        lastSubmissionState = {
+          kind: 'running',
+          title: 'SUBMITTING',
+          detail: `Sending verified solution to ${PLATFORM_NAME}...`
+        };
+        renderBottomPanel();
+        if (triggerNativeSubmit(quickSubmitForm)) {
+          return;
+        }
+      }
+      if (openInPlaceQuickSubmit()) {
         return;
       }
+    }
 
+    if (!isAtCoder) {
+      navigator.clipboard?.writeText(rawCode).catch(() => {});
       activeBottomTab = 'submission';
       lastSubmissionState = {
         kind: 'running',
@@ -2092,15 +2156,9 @@
       return;
     }
 
-    // AtCoder: if the native submit form (div.form-group + Turnstile) is present on the page,
-    // dock it in place over the Submission tab with its native code editor hidden & synced to ours.
-    // Otherwise fall back to opening the native /submit page with one-shot pre-fill.
+    // AtCoder fallback when no inline submit form is present on the task page
     if (isAtCoder) {
       navigator.clipboard?.writeText(rawCode).catch(() => {});
-      if (quickSubmitForm && openInPlaceQuickSubmit()) {
-        return;
-      }
-
       const submitUrl = `https://atcoder.jp/contests/${encodeURIComponent(problemInfo.contestId)}/submit?taskScreenName=${encodeURIComponent(problemInfo.problemKey)}`;
       try {
         await chrome.storage.local.set({
@@ -2462,7 +2520,12 @@
   // Keyboard shortcuts: configurable Run/Submit + Ctrl/Cmd+B (Toggle problem pane) + Esc (close submit spotlight)
   window.addEventListener('keydown', (e) => {
     if (!isStudioActive) return;
-    if (e.key === 'Escape' && document.body.classList.contains('cf-studio-submit-open')) {
+    if (
+      e.key === 'Escape' &&
+      (isDockingSubmit ||
+        document.body.classList.contains('cf-studio-submit-open') ||
+        document.body.classList.contains('cf-studio-submit-popover'))
+    ) {
       closeInPlaceQuickSubmit();
       return;
     }

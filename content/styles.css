@@ -70,6 +70,77 @@ body.cf-studio-submit-docked[data-cfs-submit-theme="light"] .cfs-spotlight-submi
   border-color: #d0d5dd !important;
 }
 
+.cfs-submit-popover-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000000 !important;
+  background: rgba(0, 0, 0, 0.28) !important;
+}
+
+.cfs-submit-popover-backdrop[hidden] {
+  display: none !important;
+}
+
+body.cf-studio-submit-popover .cfs-spotlight-submit {
+  visibility: visible !important;
+  position: fixed !important;
+  transform: none !important;
+  z-index: 1000002 !important;
+  min-width: 300px !important;
+  max-width: 380px !important;
+  margin: 0 !important;
+  padding: 14px 16px !important;
+  overflow-y: auto !important;
+  box-sizing: border-box !important;
+  border-radius: 10px !important;
+  background: #21252b !important;
+  color: #abb2bf !important;
+  border: 1px solid #3a404d !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5) !important;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+}
+
+body.cf-studio-submit-popover .cfs-spotlight-submit .caption,
+body.cf-studio-submit-popover .cfs-spotlight-submit .cfs-hidden-cf-row {
+  display: none !important;
+}
+
+body.cf-studio-submit-popover[data-cfs-submit-theme="light"] .cfs-spotlight-submit {
+  background: #ffffff !important;
+  color: #383a42 !important;
+  border-color: #d0d5dd !important;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16) !important;
+}
+
+body.cf-studio-submit-popover .cfs-spotlight-submit form,
+body.cf-studio-submit-popover .cfs-spotlight-submit .cfs-submit-action-row {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+body.cf-studio-submit-popover .cfs-spotlight-submit .cfs-turnstile-cell,
+body.cf-studio-submit-popover .cfs-spotlight-submit .cfs-submit-btn-cell {
+  flex: 0 0 auto !important;
+  margin: 0 auto !important;
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+}
+
+body.cf-studio-submit-popover .cfs-spotlight-submit input[type="submit"],
+body.cf-studio-submit-popover .cfs-spotlight-submit button[type="submit"],
+body.cf-studio-submit-popover .cfs-spotlight-submit #submit,
+body.cf-studio-submit-popover .cfs-spotlight-submit .btn-primary {
+  width: 100% !important;
+  max-width: 240px !important;
+  margin: 0 auto !important;
+}
+
 /* Modal spotlight positioning ONLY when cf-studio-submit-open is active */
 body.cf-studio-submit-open .cfs-spotlight-submit {
   position: fixed !important;
