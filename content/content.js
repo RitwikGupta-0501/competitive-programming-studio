@@ -133,7 +133,12 @@
         (f) => f.querySelector('input[type="file"][name="sourceFile"]') && f.querySelector('select[name="programTypeId"]')
       ) ||
       null
-    : null;
+    : Array.from(document.querySelectorAll('form')).find(
+        (f) =>
+          f.querySelector('select[name="data.LanguageId"]') &&
+          (f.querySelector('textarea[name="sourceCode"], #sourceCode, #plain-textarea, #editor') ||
+            /\/submit/.test(f.getAttribute('action') || ''))
+      ) || null;
   const quickSubmitParent = quickSubmitForm ? quickSubmitForm.parentElement : null;
   const quickSubmitNextSibling = quickSubmitForm ? quickSubmitForm.nextSibling : null;
   let isQuickSubmitMounted = false;
@@ -1822,10 +1827,43 @@
     const rawCode = getEditorValue();
     const fileName = getFileNameForLang(currentLangKey);
 
+    const acLangSelect = quickSubmitForm.querySelector('select[name="data.LanguageId"]');
+    if (acLangSelect && langSelect?.value) {
+      acLangSelect.value = langSelect.value;
+      acLangSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
     const cfLangSelect = quickSubmitForm.querySelector('select[name="programTypeId"]');
     if (cfLangSelect && langSelect?.value) {
       cfLangSelect.value = langSelect.value;
       cfLangSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    if (isAtCoder) {
+      const plainTextarea = quickSubmitForm.querySelector('textarea[name="sourceCode"], #plain-textarea');
+      const toggleBtn = quickSubmitForm.querySelector('.btn-toggle-editor');
+      if (plainTextarea) {
+        const isHidden =
+          plainTextarea.offsetParent === null ||
+          window.getComputedStyle(plainTextarea).display === 'none';
+        if (isHidden && toggleBtn) {
+          toggleBtn.click();
+        }
+        plainTextarea.value = rawCode;
+        plainTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+        plainTextarea.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      // Hide AtCoder's redundant in-page code editor row (never hiding Turnstile)
+      const editorRow =
+        quickSubmitForm.querySelector('#sourceCode')?.closest('.form-group') ||
+        quickSubmitForm.querySelector('textarea[name="sourceCode"], #plain-textarea, #editor')?.closest('.form-group');
+      if (
+        editorRow &&
+        !editorRow.querySelector('.cf-turnstile, [class*="turnstile"], iframe[src*="challenges.cloudflare.com"], [data-sitekey]')
+      ) {
+        editorRow.classList.add('cfs-hidden-cf-row');
+        if (!hiddenCfRows.includes(editorRow)) hiddenCfRows.push(editorRow);
+      }
     }
 
     const fileInput = quickSubmitForm.querySelector('input[type="file"][name="sourceFile"]');
@@ -1840,13 +1878,15 @@
       }
     }
 
-    hideRawQuickSubmitFields();
+    if (!isAtCoder) {
+      hideRawQuickSubmitFields();
+    }
     isQuickSubmitMounted = true;
     return true;
   }
 
   function renderSubmissionTab() {
-    if (isDockingSubmit && !isAtCoder && quickSubmitForm) {
+    if (isDockingSubmit && quickSubmitForm) {
       dockedSlotEl = createEl('div', 'cfs-submit-slot');
       bottomBody.appendChild(dockedSlotEl);
       requestAnimationFrame(positionDockedQuickSubmit);
@@ -2047,11 +2087,20 @@
       return;
     }
 
-    // AtCoder also requires Cloudflare Turnstile on its native /submit page.
-    // Copy to clipboard, stash for one-shot pre-fill on the native page, open it,
-    // and auto-poll /submissions/me for the live verdict once the user submits.
+    // AtCoder also has an in-page submit form with Cloudflare Turnstile on task pages.
+    // Dock it in place (hiding only AtCoder's redundant editor so the Submission tab
+    // shows the language picker, Turnstile, and Submit button). Fall back to opening
+    // the native /submit page with one-shot pre-fill if no inline form exists.
     if (isAtCoder) {
       navigator.clipboard?.writeText(rawCode).catch(() => {});
+      if (quickSubmitForm && openInPlaceQuickSubmit()) {
+        if (runner.getUserHandle() && typeof runner.fetchLatestSubmission === 'function') {
+          const prevSub = await runner.fetchLatestSubmission({ problemInfo });
+          pollAtCoderVerdict(prevSub?.id || null, 0);
+        }
+        return;
+      }
+
       const submitUrl = `https://atcoder.jp/contests/${encodeURIComponent(problemInfo.contestId)}/submit?taskScreenName=${encodeURIComponent(problemInfo.problemKey)}`;
       try {
         await chrome.storage.local.set({
