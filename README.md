@@ -4,7 +4,7 @@
   <img src="assets/icons/cp-studio-vim-logo.png" width="84" alt="CP Studio Vim logo" />
 </p>
 
-<h1 align="center">CP Studio</h1>
+<h1 align="center">Competitive Programming Studio</h1>
 
 <p align="center">
   A Manifest V3 browser extension that upgrades <strong>Codeforces</strong>, <strong>AtCoder</strong>, and <strong>CodeChef</strong> with a clean split-pane workspace, CodeMirror 6 editor, Companion Bar, and unified analytics dashboard — <strong>no local server required</strong>.
